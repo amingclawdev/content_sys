@@ -1,0 +1,40 @@
+{
+  "schema_version": "new_system.aming_claw_project.v1",
+  "system_id": "content_sys",
+  "project_id": "content_sys",
+  "project_root": "<repo-root>",
+  "purpose": "Bind the system to backlog, graph, timeline, and close-gate governance.",
+  "backlog": {
+    "id_prefix": "content_sys",
+    "required_before_mutation": true,
+    "required_fields": ["priority", "target_files", "acceptance_criteria", "provenance_paths"]
+  },
+  "graph": {
+    "graph_first_discovery": true,
+    "pending_scope_reconcile_after_commit": true,
+    "impact_check_before_close": true,
+    "watch_paths": [
+      "map/system-map.json",
+      "route-context/route-profiles.json",
+      "protocols/protocol-registry.json",
+      "experts/expert-routing.json",
+      "memory/memory-policy.json",
+      "evidence/evidence-policy.json"
+    ]
+  },
+  "timeline": {
+    "append_only": true,
+    "required_events": ["implementation", "verification", "close_ready"],
+    "store_route_evidence": true
+  },
+  "observer_policy": {
+    "observer_direct_implementation": "blocked_by_default",
+    "bounded_worker_required_for_strategic_or_multi_file_changes": true,
+    "independent_verification_required_for_p1_or_high_risk_changes": true
+  },
+  "close_gate": {
+    "surface_possible_doc_drift": true,
+    "surface_orphan_graph_nodes": true,
+    "require_clean_target_scope": true
+  }
+}

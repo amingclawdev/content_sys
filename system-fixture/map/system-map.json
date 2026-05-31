@@ -1,0 +1,100 @@
+{
+  "schema_version": "new_system.system_map.v1",
+  "system_id": "content_sys",
+  "system_name": "Content Production System",
+  "owner": "project-maintainer",
+  "purpose": "Make the new system legible to agents through domains, files, dependencies, contracts, and reconcile hooks.",
+  "node_types": [
+    "domain",
+    "file",
+    "protocol",
+    "route_profile",
+    "expert_profile",
+    "memory_event",
+    "evidence_gate",
+    "governance_backlog"
+  ],
+  "edge_types": [
+    "owns",
+    "depends_on",
+    "documents",
+    "routes_to",
+    "verifies",
+    "captures",
+    "blocks_until"
+  ],
+  "domains": [
+    {
+      "id": "map",
+      "files": ["map/system-map.json"],
+      "responsibility": "Keep the project structure and dependency picture queryable."
+    },
+    {
+      "id": "runtime",
+      "files": ["hot-update/runtime-watch.json"],
+      "responsibility": "Track file hot-load and runtime restart boundaries."
+    },
+    {
+      "id": "route_context",
+      "files": ["route-context/route-profiles.json", "route-context/context-packs/*.md"],
+      "responsibility": "Resolve right context, visible alerts, and action policies for each lane."
+    },
+    {
+      "id": "protocols",
+      "files": ["protocols/protocol-registry.json"],
+      "responsibility": "Expose file-backed capabilities through registered protocols."
+    },
+    {
+      "id": "experts",
+      "files": ["experts/expert-routing.json"],
+      "responsibility": "Select source-backed expert lanes and reason/outcome packets."
+    },
+    {
+      "id": "memory",
+      "files": ["memory/memory-policy.json"],
+      "responsibility": "Capture dogfood feedback and promote lessons with privacy boundaries."
+    },
+    {
+      "id": "governance",
+      "files": ["governance/aming-claw-project.json"],
+      "responsibility": "Bind backlog, graph, timeline, and close gates."
+    },
+    {
+      "id": "evidence",
+      "files": ["evidence/evidence-policy.json"],
+      "responsibility": "Define verification and merge evidence requirements."
+    }
+  ],
+  "dependency_rules": [
+    {
+      "from": "route_context",
+      "to": "runtime",
+      "relationship": "depends_on",
+      "why": "Route dispatch must block if runtime source is stale."
+    },
+    {
+      "from": "protocols",
+      "to": "route_context",
+      "relationship": "depends_on",
+      "why": "Write-capable protocols must validate route gates."
+    },
+    {
+      "from": "experts",
+      "to": "route_context",
+      "relationship": "depends_on",
+      "why": "Expert prompts must be manifest-backed and hashable."
+    },
+    {
+      "from": "governance",
+      "to": "evidence",
+      "relationship": "blocks_until",
+      "why": "Backlog close requires implementation, verification, and close-ready evidence."
+    }
+  ],
+  "reconcile_hooks": {
+    "graph_first_query_required": true,
+    "impact_check_on_change": true,
+    "pending_scope_reconcile_after_commit": true,
+    "doc_drift_review_on_close": true
+  }
+}

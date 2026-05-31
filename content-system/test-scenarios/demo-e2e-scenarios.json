@@ -1,0 +1,146 @@
+{
+  "schema_version": "content_sys.demo_e2e_scenarios.v1",
+  "source": {
+    "route_id": "route-20260531-9714f68dd7",
+    "route_context_hash": "sha256:9f6da26487b5521b46c93f3966e8b93ededb15e4d2a5f9db10df1b619f0331f8",
+    "parent_backlog_id": "CS-CONTENT-PRODUCTION-VIDEO-DEMO-20260531",
+    "render_e2e_backlog_id": "CS-CONTENT-DEMO-RENDER-E2E-20260531",
+    "decision_context_ref": "CONTENT-DECISION-ROUTE-20260531"
+  },
+  "toolchain_candidates": {
+    "video_probe": ["ffprobe"],
+    "audio_extract": ["ffmpeg"],
+    "frame_extract": ["ffmpeg"],
+    "scene_detect": ["scenedetect"],
+    "speech_to_text": ["whisperx", "whisper-cli", "openai_transcribe"],
+    "ocr": ["paddleocr", "tesseract"],
+    "text_to_speech": ["piper", "openai_tts"],
+    "voice_conversion": ["rvc", "seed-vc"],
+    "assembly": ["ffmpeg", "remotion"]
+  },
+  "privacy_boundaries": [
+    "Do not include private raw decision memory in frames, captions, narration, transcripts, or generated manifests.",
+    "Voice conversion requires an explicit consent manifest and reference audio hash before use.",
+    "Use public-safe route ids, expert ids, backlog ids, commit hashes, and evidence paths as proof."
+  ],
+  "storyboard_scenes": [
+    "Fuzzy Request",
+    "Expert Route",
+    "Backlog Contract",
+    "Production Plan",
+    "Evidence Gate",
+    "Repeatable Output"
+  ],
+  "scenarios": [
+    {
+      "id": "S1-contract-to-storyboard",
+      "goal": "Prove the generated demo request has a source-controlled brief, storyboard, shot list, and render plan before media work starts.",
+      "required_now": [
+        "content-system/demo-brief.md",
+        "content-system/storyboard.md",
+        "content-system/shot-list.md",
+        "content-system/render-pipeline.md"
+      ],
+      "future_outputs": [],
+      "success_criteria": [
+        "Brief names audience, viewer stage, claim, duration, route evidence, and done definition.",
+        "Storyboard maps every scene to an evidence checkpoint.",
+        "Render pipeline names capture, narration, captions, assembly, and QA phases."
+      ]
+    },
+    {
+      "id": "S2-video-ingest-readiness",
+      "goal": "When an existing demo recording is provided, extract metadata, audio, representative frames, scene boundaries, and transcript evidence.",
+      "required_now": [
+        "content-system/capture-plan.md",
+        "content-system/test-scenarios/demo-e2e-scenarios.json"
+      ],
+      "required_tools": ["ffprobe", "ffmpeg", "scenedetect"],
+      "alternative_transcription_tools": ["whisperx", "whisper-cli", "openai_transcribe"],
+      "future_outputs": [
+        "content-system/generated-output/input/metadata.json",
+        "content-system/generated-output/input/audio.wav",
+        "content-system/generated-output/input/scenes.csv",
+        "content-system/generated-output/input/frames/",
+        "content-system/generated-output/input/transcript.json"
+      ],
+      "success_criteria": [
+        "Input video metadata is machine-readable JSON.",
+        "Frames and scene cuts carry timestamps.",
+        "Transcript references source audio and timestamps."
+      ]
+    },
+    {
+      "id": "S3-demo-capture-plan",
+      "goal": "Map the storyboard into public-cut and proof-cut captures that can be recorded without exposing private context.",
+      "required_now": [
+        "content-system/capture-plan.md",
+        "content-system/storyboard.md"
+      ],
+      "future_outputs": [
+        "content-system/generated-output/captures/public/",
+        "content-system/generated-output/captures/proof/"
+      ],
+      "success_criteria": [
+        "Each storyboard scene has a visible source, capture action, and proof state.",
+        "The proof cut may show route hashes and backlog ids; the public cut keeps JSON minimized.",
+        "Capture commands can be executed by CLI or browser automation without a UI editor."
+      ]
+    },
+    {
+      "id": "S4-narration-caption-voice",
+      "goal": "Create narration and caption contracts from the storyboard, then render voice only through approved TTS or consent-gated voice conversion.",
+      "required_now": [
+        "content-system/narration-script.md",
+        "content-system/captions/README.md"
+      ],
+      "required_tools": ["piper"],
+      "alternative_tts_tools": ["openai_tts"],
+      "future_outputs": [
+        "content-system/generated-output/audio/public-narration.wav",
+        "content-system/generated-output/audio/proof-narration.wav",
+        "content-system/generated-output/captions/public.vtt",
+        "content-system/generated-output/captions/proof.vtt"
+      ],
+      "success_criteria": [
+        "Narration preserves the demo claim without overstating implementation status.",
+        "Captions include timestamps and match final narration text.",
+        "Voice conversion is blocked unless consent evidence exists."
+      ]
+    },
+    {
+      "id": "S5-rendered-video-assembly",
+      "goal": "Assemble captures, narration, captions, and proof metadata into public and proof MP4 outputs.",
+      "required_now": [
+        "content-system/generated-output/README.md",
+        "content-system/render-pipeline.md"
+      ],
+      "required_tools": ["ffmpeg"],
+      "alternative_assembly_tools": ["remotion"],
+      "future_outputs": [
+        "content-system/generated-output/render/demo-public.mp4",
+        "content-system/generated-output/render/demo-proof.mp4",
+        "content-system/generated-output/render/render-manifest.json"
+      ],
+      "success_criteria": [
+        "Rendered video includes captions or an adjacent caption file.",
+        "Render manifest records input artifacts, commands, hashes, and privacy review.",
+        "Generated binaries stay out of source control unless explicitly approved."
+      ]
+    },
+    {
+      "id": "S6-governed-close-evidence",
+      "goal": "Close the render E2E row only after implementation, verification, close-ready timeline evidence, and graph/reconcile follow-up are recorded.",
+      "required_now": [
+        "content-system/test-scenarios/current-satisfaction.json",
+        "tests/test_content_demo_render_contract.py"
+      ],
+      "future_outputs": [],
+      "success_criteria": [
+        "Tests prove the scenario contract covers storyboard, ingestion, voice, render, privacy, and governance gates.",
+        "Current satisfaction report does not claim rendered-video completion before output artifacts exist.",
+        "Backlog close references commit evidence and a post-commit graph reconcile state."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "schema_version": "content_sys.input_video_analysis.v1",
+  "observed_at": "2026-05-31T09:35:26Z",
+  "observer": "codex-observer",
+  "backlog_id": "CS-CONTENT-DEMO-RENDER-E2E-20260531",
+  "source": {
+    "kind": "sample_recording",
+    "url": "<public-demo-video-url>",
+    "webpage_url": "<public-demo-video-page-url>",
+    "video_id": "sample-demo-video",
+    "title": "sample input demo recording",
+    "uploader": "sample-fixture",
+    "upload_date": "2026-05-31"
+  },
+  "generated_artifacts_policy": {
+    "artifact_root": "content-system/generated-output/input/",
+    "git_policy": "ignored",
+    "source_controlled_summary": "content-system/test-scenarios/input-video-analysis.json",
+    "reason": "The downloaded video, extracted audio, frames, captions, and transcripts are generated media artifacts and should not be committed by default."
+  },
+  "download": {
+    "tool": "yt-dlp 2026.03.17",
+    "format": "sample 1080p video plus audio",
+    "output_path": "content-system/generated-output/input/source.mp4",
+    "size_bytes": 19025184,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "sidecar_paths": [
+      "content-system/generated-output/input/source.info.json",
+      "content-system/generated-output/input/source.en.vtt"
+    ]
+  },
+  "probe": {
+    "tool": "ffprobe 8.1.1",
+    "duration_seconds": 311.843991,
+    "video": {
+      "codec": "h264",
+      "width": 1920,
+      "height": 1054,
+      "avg_frame_rate": "30/1"
+    },
+    "audio": {
+      "codec": "aac",
+      "sample_rate": 44100,
+      "channels": 2
+    }
+  },
+  "derived_artifacts": {
+    "audio_wav": {
+      "path": "content-system/generated-output/input/audio.wav",
+      "size_bytes": 9979086,
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "sampled_frames": {
+      "path_glob": "content-system/generated-output/input/frames/frame-*.jpg",
+      "count": 10,
+      "sampling": "1 frame every 30 seconds"
+    },
+    "scene_detection": {
+      "tool": "PySceneDetect 0.7",
+      "path": "content-system/generated-output/input/scenes/source-Scenes.csv",
+      "scene_count": 21,
+      "cut_count": 20,
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "first_cuts": [
+        "00:00:04.433",
+        "00:00:20.933",
+        "00:00:23.367",
+        "00:00:27.467",
+        "00:01:41.567"
+      ],
+      "last_cuts": [
+        "00:04:27.500",
+        "00:04:51.700",
+        "00:04:55.300",
+        "00:05:00.000"
+      ]
+    },
+    "whisper_transcript": {
+      "tool": "whisper-cli 1.8.5",
+      "model": "<cache-dir>/content_sys/models/whisper/ggml-base.bin",
+      "text_path": "content-system/generated-output/input/transcript/whisper.txt",
+      "vtt_path": "content-system/generated-output/input/transcript/whisper.vtt",
+      "srt_path": "content-system/generated-output/input/transcript/whisper.srt",
+      "json_path": "content-system/generated-output/input/transcript/whisper.json",
+      "word_count": 732,
+      "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "excerpt": "The sample recording introduces a product workflow, shows the task becoming structured work, and explains why reproducible evidence matters for a public demo."
+    }
+  },
+  "scenario_result": {
+    "video_ingest_readiness": "satisfied",
+    "render_assembly": "scenario_ready",
+    "remaining_before_close": [
+      "select public/proof cut structure from the 21 detected scenes",
+      "generate production narration wav or approve source narration reuse",
+      "create production public/proof captions",
+      "assemble demo-public.mp4 and demo-proof.mp4",
+      "write render-manifest.json with source hashes and command provenance"
+    ]
+  }
+}

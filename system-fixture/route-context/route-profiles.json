@@ -1,0 +1,133 @@
+{
+  "schema_version": "new_system.route_profiles.v1",
+  "system_id": "content_sys",
+  "purpose": "Resolve right context for each task through visible route alerts and prompt contracts.",
+  "docs": [
+    {
+      "id": "fixture.route_bootloader.v1",
+      "path": "route-context/context-packs/route_bootloader.md"
+    },
+    {
+      "id": "fixture.observer_boundary.v1",
+      "path": "route-context/context-packs/observer_boundary.md"
+    },
+    {
+      "id": "fixture.visible_injection.v1",
+      "path": "route-context/context-packs/visible_injection.md"
+    }
+  ],
+  "visible_alerts": [
+    {
+      "code": "route_context_required",
+      "severity": "block",
+      "message": "Resolve route context before expert, worker, reviewer, or write-capable protocol dispatch."
+    },
+    {
+      "code": "observer_no_direct_implementation",
+      "severity": "block",
+      "message": "Observer and independent reviewer must not implement directly without accepted route waiver and bounded worker evidence."
+    },
+    {
+      "code": "visible_injection_manifest_required",
+      "severity": "block",
+      "message": "All prompt context must be listed and hashed in the visible injection manifest."
+    },
+    {
+      "code": "runtime_freshness_required",
+      "severity": "block",
+      "message": "Implementation dispatch requires fresh runtime source hash and current route config."
+    },
+    {
+      "code": "evidence_gate_required",
+      "severity": "warning",
+      "message": "Merge and close require implementation, verification, and close-ready evidence."
+    },
+    {
+      "code": "demo_repro_evaluation_required",
+      "severity": "warning",
+      "message": "Before choosing a commit and prompt as the public demo candidate, run a public-safe demo reproducibility evaluation and attach the score, tradeoffs, and evidence summary."
+    }
+  ],
+  "profiles": [
+    {
+      "id": "route.bootloader.v1",
+      "intents": ["*"],
+      "stages": ["*"],
+      "caller_roles": ["*"],
+      "lane_roles": ["*"],
+      "doc_refs": ["fixture.route_bootloader.v1"],
+      "context_budget": {
+        "max_docs": 4,
+        "max_chars": 4200
+      }
+    },
+    {
+      "id": "route.implementation_dispatch.v1",
+      "intents": ["implementation", "bug_fix", "feature_build"],
+      "stages": ["planning", "implementation"],
+      "caller_roles": ["observer"],
+      "lane_roles": ["implementation_worker", "qa"],
+      "doc_refs": [
+        "fixture.route_bootloader.v1",
+        "fixture.observer_boundary.v1",
+        "fixture.visible_injection.v1"
+      ],
+      "context_budget": {
+        "max_docs": 5,
+        "max_chars": 5200
+      }
+    },
+    {
+      "id": "route.research_or_expert.v1",
+      "intents": ["research", "expert_synthesis", "evaluation", "adversarial_decision"],
+      "stages": ["planning", "review"],
+      "caller_roles": ["observer", "worker"],
+      "lane_roles": ["expert", "independent_reviewer"],
+      "doc_refs": ["fixture.route_bootloader.v1", "fixture.visible_injection.v1"],
+      "context_budget": {
+        "max_docs": 4,
+        "max_chars": 4600
+      }
+    },
+    {
+      "id": "route.demo_repro_evaluation.v1",
+      "intents": ["demo_selection", "demo_repro_evaluation", "content_demo"],
+      "stages": ["precheck", "planning", "review"],
+      "caller_roles": ["observer", "worker"],
+      "lane_roles": ["expert", "independent_reviewer", "qa"],
+      "doc_refs": ["fixture.route_bootloader.v1", "fixture.visible_injection.v1"],
+      "context_budget": {
+        "max_docs": 4,
+        "max_chars": 4600
+      }
+    }
+  ],
+  "prompt_contract_policy": {
+    "route_context_hash_required": true,
+    "prompt_contract_id_required": true,
+    "visible_injection_manifest_required": true,
+    "forbidden_context_sources_required": true,
+    "target_file_fence_required_for_implementation": true
+  },
+  "action_policy_by_role": {
+    "observer": {
+      "allowed_actions": [
+        "capture_intent",
+        "resolve_route_context",
+        "review_prompt_contract",
+        "dispatch_bounded_worker",
+        "verify_evidence",
+        "merge_or_close_after_evidence"
+      ],
+      "blocked_actions": ["direct_file_edit", "direct_implementation_exec"]
+    },
+    "implementation_worker": {
+      "allowed_actions": ["edit_target_files", "run_focused_tests", "report_evidence"],
+      "blocked_actions": ["edit_out_of_scope_files", "bypass_route_gate", "close_backlog"]
+    },
+    "independent_reviewer": {
+      "allowed_actions": ["review_route_context", "review_reason_outcome", "review_evidence"],
+      "blocked_actions": ["direct_file_edit", "create_hidden_worker_prompt"]
+    }
+  }
+}

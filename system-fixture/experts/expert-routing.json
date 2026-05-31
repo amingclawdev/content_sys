@@ -1,0 +1,102 @@
+{
+  "schema_version": "new_system.expert_routing.v1",
+  "system_id": "content_sys",
+  "purpose": "Select bounded experts through route-owned context instead of ad hoc prompt injection.",
+  "routing_policy": {
+    "local_first": true,
+    "public_source_fallback": true,
+    "max_experts_default": 3,
+    "require_source_provenance_for_new_experts": true,
+    "require_visible_injection_manifest": true,
+    "allow_seeded_context_variants": {
+      "enabled": true,
+      "allowed_intents": ["adversarial_decision", "expert_synthesis", "exploration"],
+      "deterministic_seed_required": true,
+      "must_list_selected_and_omitted_refs": true
+    }
+  },
+  "default_expert_lanes": [
+    {
+      "id": "architecture",
+      "trigger_terms": ["architecture", "system boundary", "contract", "integration"],
+      "output_contract": "reason_outcome_packet.v1"
+    },
+    {
+      "id": "governance",
+      "trigger_terms": ["backlog", "timeline", "graph", "gate", "close"],
+      "output_contract": "reason_outcome_packet.v1"
+    },
+    {
+      "id": "user_experience",
+      "trigger_terms": ["ux", "workflow", "interaction", "screen", "demo"],
+      "output_contract": "reason_outcome_packet.v1"
+    },
+    {
+      "id": "content_strategy",
+      "trigger_terms": ["article", "launch", "copy", "linkedin", "devto"],
+      "output_contract": "reason_outcome_packet.v1"
+    },
+    {
+      "id": "video_workflow",
+      "trigger_terms": ["video", "script", "voice", "localization", "demo recording"],
+      "output_contract": "video_demo_production_plan.v1",
+      "required_inputs": [
+        "demo_goal",
+        "target_audience",
+        "viewer_stage",
+        "proof_assets",
+        "screen_flow_or_test_scenario",
+        "key_claim",
+        "desired_duration"
+      ],
+      "evidence_expectations": [
+        "scene_table",
+        "screen_capture_plan",
+        "narration_script",
+        "render_pipeline",
+        "caption_and_localization_plan"
+      ]
+    },
+    {
+      "id": "qa_evidence",
+      "trigger_terms": ["test", "verify", "e2e", "evidence", "regression"],
+      "output_contract": "reason_outcome_packet.v1"
+    }
+  ],
+  "reason_outcome_packet": {
+    "schema_version": "reason_outcome_packet.v1",
+    "required_fields": [
+      "decision",
+      "reason_summary",
+      "assumptions",
+      "evidence_refs_or_hashes",
+      "expected_outcome",
+      "risks",
+      "confidence"
+    ],
+    "template_feedback_loop": {
+      "compare_same_reason_against_new_template": true,
+      "store_large_context": false,
+      "store_reason_summary_and_hashes": true,
+      "store_reason_summary_and_evidence_hashes": true
+    }
+  },
+  "specialized_output_contracts": {
+    "video_demo_production_plan.v1": {
+      "required_fields": [
+        "positioning_hook",
+        "viewer_goal",
+        "scene_table",
+        "screen_capture_plan",
+        "narration_script",
+        "evidence_checkpoints",
+        "render_pipeline",
+        "caption_and_localization_plan",
+        "risks"
+      ],
+      "must_reference_backlog_contract": true,
+      "must_reference_route_context_hash": true,
+      "private_raw_memory_allowed": false
+    }
+  }
+}

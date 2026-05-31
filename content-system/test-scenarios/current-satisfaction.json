@@ -1,0 +1,93 @@
+{
+  "schema_version": "content_sys.demo_e2e_satisfaction.v1",
+  "evaluated_at": "2026-05-31T09:35:26Z",
+  "evaluator": "codex-observer",
+  "source_scenarios": "content-system/test-scenarios/demo-e2e-scenarios.json",
+  "overall_status": "not_satisfied",
+  "summary": "The local CLI media toolchain is installed, models are downloaded, a temp-dir smoke test passed, and the provided sample recording works as a real input video fixture. The production demo remains not satisfied until the public/proof edit, production narration/captions, MP4s, and render manifest exist.",
+  "tool_availability_snapshot": {
+    "ffmpeg": "installed: <homebrew-bin>/ffmpeg (8.1.1)",
+    "ffprobe": "installed: <homebrew-bin>/ffprobe (8.1.1)",
+    "yt-dlp": "installed: <homebrew-bin>/yt-dlp (2026.03.17)",
+    "scenedetect": "installed: <local-bin>/scenedetect (PySceneDetect 0.7)",
+    "whisper-cli": "installed: <homebrew-bin>/whisper-cli (whisper-cpp 1.8.5)",
+    "whisper-cpp": "installed formula; CLI entrypoint is whisper-cli",
+    "piper": "installed: <local-bin>/piper (piper-tts 1.4.2)",
+    "piper-tts": "installed package; CLI entrypoint is piper"
+  },
+  "scenario_results": [
+    {
+      "scenario_id": "S1-contract-to-storyboard",
+      "status": "satisfied",
+      "evidence_paths": [
+        "content-system/demo-brief.md",
+        "content-system/storyboard.md",
+        "content-system/shot-list.md",
+        "content-system/render-pipeline.md"
+      ],
+      "missing": []
+    },
+    {
+      "scenario_id": "S2-video-ingest-readiness",
+      "status": "satisfied",
+      "evidence_paths": [
+        "content-system/capture-plan.md",
+        "content-system/test-scenarios/toolchain-status.json",
+        "content-system/test-scenarios/input-video-analysis.json"
+      ],
+      "missing": []
+    },
+    {
+      "scenario_id": "S3-demo-capture-plan",
+      "status": "scenario_ready",
+      "evidence_paths": [
+        "content-system/capture-plan.md",
+        "content-system/storyboard.md"
+      ],
+      "missing": [
+        "captured public-cut frames",
+        "captured proof-cut frames"
+      ]
+    },
+    {
+      "scenario_id": "S4-narration-caption-voice",
+      "status": "scenario_ready",
+      "evidence_paths": [
+        "content-system/narration-script.md",
+        "content-system/captions/README.md",
+        "content-system/test-scenarios/toolchain-status.json",
+        "content-system/test-scenarios/input-video-analysis.json"
+      ],
+      "missing": [
+        "production rendered narration wav",
+        "production public/proof VTT/SRT outputs"
+      ]
+    },
+    {
+      "scenario_id": "S5-rendered-video-assembly",
+      "status": "scenario_ready",
+      "evidence_paths": [
+        "content-system/generated-output/README.md",
+        "content-system/render-pipeline.md",
+        "content-system/test-scenarios/toolchain-status.json",
+        "content-system/test-scenarios/input-video-analysis.json"
+      ],
+      "missing": [
+        "demo-public.mp4",
+        "demo-proof.mp4",
+        "render-manifest.json"
+      ]
+    },
+    {
+      "scenario_id": "S6-governed-close-evidence",
+      "status": "scenario_ready",
+      "evidence_paths": [
+        "content-system/test-scenarios/current-satisfaction.json",
+        "tests/test_content_demo_render_contract.py"
+      ],
+      "missing": [
+        "close_ready timeline event for render E2E"
+      ]
+    }
+  ]
+}

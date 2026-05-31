@@ -1,0 +1,94 @@
+{
+  "schema_version": "content_sys.demo_toolchain_status.v1",
+  "observed_at": "2026-05-31T09:18:40Z",
+  "observer": "codex-observer",
+  "backlog_id": "CS-CONTENT-DEMO-RENDER-E2E-20260531",
+  "install_strategy": "CLI-first local toolchain for demo media ingestion, narration, transcription, frame extraction, and assembly.",
+  "cli_tools": {
+    "ffmpeg": {
+      "status": "installed",
+      "path": "<homebrew-bin>/ffmpeg",
+      "version": "8.1.1",
+      "install_source": "homebrew"
+    },
+    "ffprobe": {
+      "status": "installed",
+      "path": "<homebrew-bin>/ffprobe",
+      "version": "8.1.1",
+      "install_source": "homebrew"
+    },
+    "yt-dlp": {
+      "status": "installed",
+      "path": "<homebrew-bin>/yt-dlp",
+      "version": "2026.03.17",
+      "install_source": "homebrew"
+    },
+    "scenedetect": {
+      "status": "installed",
+      "path": "<local-bin>/scenedetect",
+      "version": "PySceneDetect 0.7",
+      "install_source": "pipx: scenedetect[opencv]"
+    },
+    "whisper-cli": {
+      "status": "installed",
+      "path": "<homebrew-bin>/whisper-cli",
+      "version": "whisper-cpp 1.8.5",
+      "install_source": "homebrew"
+    },
+    "piper": {
+      "status": "installed",
+      "path": "<local-bin>/piper",
+      "version": "piper-tts 1.4.2",
+      "install_source": "pipx"
+    }
+  },
+  "models": {
+    "whisper": {
+      "status": "downloaded",
+      "name": "ggml-base.bin",
+      "path": "<cache-dir>/content_sys/models/whisper/ggml-base.bin",
+      "size": "141M",
+      "source": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin"
+    },
+    "piper_voice": {
+      "status": "downloaded",
+      "name": "en_US-lessac-low",
+      "model_path": "<cache-dir>/content_sys/models/piper/en_US-lessac-low/en_US-lessac-low.onnx",
+      "config_path": "<cache-dir>/content_sys/models/piper/en_US-lessac-low/en_US-lessac-low.onnx.json",
+      "size": "60M",
+      "source": "https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/lessac/low"
+    }
+  },
+  "path_notes": [
+    "pipx added <local-bin> to the user's shell PATH; existing shells may need reload.",
+    "Current verification commands prepended <local-bin> for immediate access."
+  ],
+  "smoke_test": {
+    "status": "passed",
+    "artifact_dir": "<tmp>/content_sys-smoke",
+    "transcript": "Hello demo system, the render pipeline is ready.",
+    "artifacts": [
+      "narration.wav",
+      "transcript.txt",
+      "demo.mp4",
+      "frame-001.png",
+      "frame-002.png",
+      "frame-003.png",
+      "ffprobe.json",
+      "demo-Scenes.csv"
+    ],
+    "checks": [
+      "piper generated narration wav from text",
+      "whisper-cli transcribed the generated narration",
+      "ffmpeg assembled a short mp4 with audio",
+      "ffmpeg extracted one frame per second",
+      "ffprobe read the mp4 stream metadata",
+      "scenedetect read the mp4 and emitted a scene CSV"
+    ]
+  },
+  "deferred": [
+    "Production input footage still needs to be captured or provided.",
+    "Final public/proof demo MP4s and render manifest are not generated yet.",
+    "Voice conversion models such as RVC or Seed-VC are intentionally deferred because they are heavier and need a selected voice target."
+  ]
+}

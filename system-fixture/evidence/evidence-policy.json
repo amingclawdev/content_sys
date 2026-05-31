@@ -1,0 +1,98 @@
+{
+  "schema_version": "new_system.evidence_policy.v1",
+  "system_id": "content_sys",
+  "purpose": "Define the evidence needed before dispatch, merge, release, or backlog close.",
+  "evidence_levels": [
+    {
+      "id": "route_check",
+      "required_for": ["expert_dispatch", "implementation_dispatch", "research_dispatch"],
+      "artifacts": [
+        "route_context_hash",
+        "prompt_contract_id",
+        "visible_injection_manifest",
+        "forbidden_context_sources",
+        "allowed_actions",
+        "blocked_actions"
+      ]
+    },
+    {
+      "id": "implementation",
+      "required_for": ["merge_candidate"],
+      "artifacts": [
+        "changed_files",
+        "acceptance_criteria_result",
+        "target_file_fence",
+        "worker_summary"
+      ]
+    },
+    {
+      "id": "verification",
+      "required_for": ["merge", "release", "backlog_close"],
+      "artifacts": [
+        "test_command",
+        "test_result",
+        "review_summary",
+        "known_risks",
+        "follow_up_backlog_ids"
+      ]
+    },
+    {
+      "id": "content_demo_production",
+      "required_for": ["video_demo_release", "content_demo_backlog_close"],
+      "artifacts": [
+        "demo_brief",
+        "storyboard_scene_table",
+        "shot_list",
+        "render_pipeline",
+        "route_context_hash",
+        "backlog_contract_ids",
+        "privacy_review"
+      ]
+    },
+    {
+      "id": "demo_reproducibility_evaluation",
+      "required_for": ["main_demo_candidate_selection", "demo_story_commit_selection"],
+      "artifacts": [
+        "candidate_commit_sha",
+        "candidate_prompt_summary",
+        "replay_steps",
+        "demo_value_score",
+        "clarity_score",
+        "risk_summary",
+        "public_safe_evidence"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "dispatch_gate",
+      "decision": "block_without_route_context",
+      "requires": ["route_context_hash", "prompt_contract_id", "visible_injection_manifest"]
+    },
+    {
+      "id": "merge_gate",
+      "decision": "block_without_verification",
+      "requires": ["implementation", "verification", "dirty_scope_report"]
+    },
+    {
+      "id": "close_gate",
+      "decision": "block_without_timeline",
+      "requires": ["implementation_timeline_event", "verification_timeline_event", "close_ready_event"]
+    },
+    {
+      "id": "video_demo_gate",
+      "decision": "block_without_production_contract",
+      "requires": ["demo_brief", "storyboard_scene_table", "shot_list", "render_pipeline", "privacy_review"]
+    },
+    {
+      "id": "main_demo_candidate_gate",
+      "decision": "warn_without_demo_reproducibility_evaluation",
+      "requires": ["demo_reproducibility_evaluation", "public_safe_evidence", "risk_summary"]
+    }
+  ],
+  "reporting": {
+    "default_public_summary": true,
+    "private_raw_context_allowed": false,
+    "surface_orphans_and_drift_on_close": true
+  }
+}

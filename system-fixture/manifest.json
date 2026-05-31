@@ -1,0 +1,102 @@
+{
+  "schema_version": "content_sys.new_system_fixture.v1",
+  "fixture_id": "new-system",
+  "fixture_version": "0.1.0",
+  "purpose": "Portable baseline for creating a new file-driven, route-context-aware system.",
+  "instantiation": {
+    "system_id": "content_sys",
+    "system_name": "Content Production System",
+    "owner": "project-maintainer",
+    "project_root": "<repo-root>",
+    "created_at": "2026-05-31T05:30:28Z",
+    "source_fixture": "system-fixture-template"
+  },
+  "bootstrap_order": [
+    "system_map",
+    "governance_boundary",
+    "hot_update",
+    "route_context",
+    "protocol_registry",
+    "expert_routing",
+    "memory_dogfood",
+    "evidence_qc"
+  ],
+  "systems": [
+    {
+      "id": "system_map",
+      "required": true,
+      "kind": "machine_config",
+      "path": "map/system-map.json",
+      "description": "Domains, ownership, dependencies, file refs, and graph reconcile hooks."
+    },
+    {
+      "id": "governance_boundary",
+      "required": true,
+      "kind": "machine_config",
+      "path": "governance/aming-claw-project.json",
+      "description": "Backlog, graph, timeline, observer boundary, and close-gate integration."
+    },
+    {
+      "id": "hot_update",
+      "required": true,
+      "kind": "machine_config",
+      "path": "hot-update/runtime-watch.json",
+      "description": "File hot-load policy, runtime freshness checks, and restart boundaries."
+    },
+    {
+      "id": "route_context",
+      "required": true,
+      "kind": "machine_config",
+      "path": "route-context/route-profiles.json",
+      "description": "Intent routing, visible alerts, prompt contracts, and action policy."
+    },
+    {
+      "id": "protocol_registry",
+      "required": true,
+      "kind": "machine_config",
+      "path": "protocols/protocol-registry.json",
+      "description": "File-backed protocol entries and handler policies."
+    },
+    {
+      "id": "expert_routing",
+      "required": true,
+      "kind": "machine_config",
+      "path": "experts/expert-routing.json",
+      "description": "Expert lane selection, source fallback, and reason/outcome packet contract."
+    },
+    {
+      "id": "memory_dogfood",
+      "required": true,
+      "kind": "machine_config",
+      "path": "memory/memory-policy.json",
+      "description": "Feedback capture, lesson promotion, impact links, and privacy boundaries."
+    },
+    {
+      "id": "evidence_qc",
+      "required": true,
+      "kind": "machine_config",
+      "path": "evidence/evidence-policy.json",
+      "description": "Dispatch, implementation, verification, merge, and close evidence gates."
+    }
+  ],
+  "copy_plan": [
+    {
+      "from": "fixtures/new-system",
+      "to": "<repo-root>/system-fixture",
+      "replace_placeholders": true
+    }
+  ],
+  "public_safety": {
+    "private_memory_content_in_fixture": false,
+    "role_identity_in_static_skill_text": "minimal",
+    "route_owned_alerts_required": true,
+    "visible_injection_manifest_required": true
+  },
+  "minimum_done_definition": [
+    "All JSON files parse.",
+    "Every manifest system path exists.",
+    "Route context exposes visible alerts and action policy.",
+    "Hot-update watch sets include map, route context, protocols, experts, memory, and evidence.",
+    "Governance close gate surfaces possible drift and orphan state."
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "schema_version": "new_system.memory_policy.v1",
+  "system_id": "content_sys",
+  "purpose": "Capture dogfood feedback and promote durable lessons without leaking private raw context.",
+  "capture_policy": {
+    "default_source_types": ["operator_note", "dogfood_feedback", "review_outcome", "route_failure"],
+    "raw_private_by_default": true,
+    "public_summary_required_for_route_context": true,
+    "dedupe_by_source_hash": true
+  },
+  "lifecycle": [
+    {
+      "state": "raw_event",
+      "next": "lesson_candidate",
+      "gate": "review_score_meets_threshold"
+    },
+    {
+      "state": "lesson_candidate",
+      "next": "promoted_lesson",
+      "gate": "explicit_review_acceptance"
+    },
+    {
+      "state": "promoted_lesson",
+      "next": "route_context_impact",
+      "gate": "relevance_match_and_public_safe_summary"
+    }
+  ],
+  "lesson_shape": {
+    "required_fields": ["title", "summary", "body", "tags", "confidence", "provenance"],
+    "body_privacy": "private",
+    "route_context_surface": ["title", "summary", "tags", "confidence", "decision_id"]
+  },
+  "dogfood_feedback": {
+    "capture_during_development": true,
+    "link_to_backlog_when_available": true,
+    "promote_only_after_review": true,
+    "record_impact_when_behavior_changes": true
+  },
+  "boundaries": {
+    "do_not_store_full_large_prompt_context": true,
+    "store_reason_summary_and_hashes": true,
+    "external_exports_are_public_safe": true
+  }
+}

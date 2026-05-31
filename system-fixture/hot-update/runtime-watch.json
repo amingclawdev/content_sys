@@ -1,0 +1,66 @@
+{
+  "schema_version": "new_system.runtime_watch.v1",
+  "system_id": "content_sys",
+  "purpose": "Define what can hot-load from files and what still requires runtime restart or reconnect.",
+  "hot_update_model": {
+    "file_backed_config_hot_loads": true,
+    "route_docs_hot_load": true,
+    "protocol_metadata_hot_loads": true,
+    "native_mcp_tool_shape_hot_loads": false,
+    "python_runtime_code_hot_loads": false
+  },
+  "watch_sets": [
+    {
+      "id": "system_map",
+      "paths": ["map/system-map.json"],
+      "expected_effect": "graph and ownership context available to route and governance checks"
+    },
+    {
+      "id": "route_context",
+      "paths": ["route-context/route-profiles.json", "route-context/context-packs/*.md"],
+      "expected_effect": "new route alerts and context packs visible without restarting the session"
+    },
+    {
+      "id": "protocol_registry",
+      "paths": ["protocols/*.json", "protocols/protocol-registry.json"],
+      "expected_effect": "file-backed protocols appear through protocol_list and protocol_get"
+    },
+    {
+      "id": "expert_routing",
+      "paths": ["experts/*.json", "experts/expert-routing.json"],
+      "expected_effect": "new experts and trigger terms available to routed expert selection"
+    },
+    {
+      "id": "memory_dogfood",
+      "paths": ["memory/*.json", "memory/memory-policy.json"],
+      "expected_effect": "feedback capture and lesson promotion policy visible to route context"
+    },
+    {
+      "id": "evidence_qc",
+      "paths": ["evidence/*.json", "evidence/evidence-policy.json"],
+      "expected_effect": "dispatch and close gates require updated evidence shape"
+    }
+  ],
+  "freshness_checks": [
+    {
+      "id": "runtime_source_hash",
+      "required_before": ["implementation_dispatch", "write_capable_protocol"],
+      "pass_condition": "loaded_source_hash == current_source_hash"
+    },
+    {
+      "id": "route_context_hash",
+      "required_before": ["expert_dispatch", "worker_dispatch", "review_acceptance"],
+      "pass_condition": "prompt_contract.route_context_hash == route_context.route_context_hash"
+    },
+    {
+      "id": "file_protocol_generation",
+      "required_before": ["protocol_invoke"],
+      "pass_condition": "protocol_list sees the current file entry"
+    }
+  ],
+  "operator_actions": {
+    "config_or_doc_change": "no_session_restart_expected; re-run route or protocol lookup",
+    "native_tool_or_runtime_code_change": "restart_or_reconnect_mcp_runtime_then_verify_status",
+    "stale_runtime_detected": "block implementation stage until runtime status is fresh"
+  }
+}
