@@ -18,7 +18,7 @@ def load_json(path: Path):
 class ContentDemoRenderContractTests(unittest.TestCase):
     def test_scenarios_cover_demo_e2e_workflow(self):
         manifest = load_json(SCENARIOS)
-        self.assertEqual(manifest["schema_version"], "content_sys.demo_e2e_scenarios.v1")
+        self.assertEqual(manifest["schema_version"], "content-sys.demo_e2e_scenarios.v1")
         self.assertEqual(manifest["source"]["render_e2e_backlog_id"], "CS-CONTENT-DEMO-RENDER-E2E-20260531")
 
         scenario_ids = [item["id"] for item in manifest["scenarios"]]
@@ -69,7 +69,7 @@ class ContentDemoRenderContractTests(unittest.TestCase):
     def test_current_satisfaction_report_matches_scenarios_and_does_not_overclaim(self):
         manifest = load_json(SCENARIOS)
         report = load_json(SATISFACTION)
-        self.assertEqual(report["schema_version"], "content_sys.demo_e2e_satisfaction.v1")
+        self.assertEqual(report["schema_version"], "content-sys.demo_e2e_satisfaction.v1")
 
         scenario_ids = {item["id"] for item in manifest["scenarios"]}
         result_ids = {item["scenario_id"] for item in report["scenario_results"]}
@@ -119,7 +119,7 @@ class ContentDemoRenderContractTests(unittest.TestCase):
 
     def test_toolchain_status_records_installed_cli_and_smoke_test(self):
         status = load_json(TOOLCHAIN_STATUS)
-        self.assertEqual(status["schema_version"], "content_sys.demo_toolchain_status.v1")
+        self.assertEqual(status["schema_version"], "content-sys.demo_toolchain_status.v1")
         self.assertEqual(status["backlog_id"], "CS-CONTENT-DEMO-RENDER-E2E-20260531")
 
         required_tools = {
@@ -147,7 +147,7 @@ class ContentDemoRenderContractTests(unittest.TestCase):
 
     def test_real_input_video_analysis_records_ingest_evidence_without_tracking_media(self):
         analysis = load_json(INPUT_VIDEO_ANALYSIS)
-        self.assertEqual(analysis["schema_version"], "content_sys.input_video_analysis.v1")
+        self.assertEqual(analysis["schema_version"], "content-sys.input_video_analysis.v1")
         self.assertEqual(analysis["backlog_id"], "CS-CONTENT-DEMO-RENDER-E2E-20260531")
         self.assertEqual(analysis["source"]["video_id"], "sample-demo-video")
         self.assertEqual(analysis["generated_artifacts_policy"]["git_policy"], "ignored")

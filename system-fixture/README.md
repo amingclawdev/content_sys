@@ -10,7 +10,7 @@ adds product-specific code.
 Copy the whole `fixtures/new-system` directory into the new system and replace
 the placeholders listed in `manifest.json`:
 
-- `content_sys`: stable machine id, such as `promotion-system`.
+- `content-sys`: stable machine id, such as `promotion-system`.
 - `Content Production System`: human readable name.
 - `project-maintainer`: operator or team that owns the system boundary.
 - `<repo-root>`: root path of the new project.

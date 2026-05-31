@@ -1,6 +1,6 @@
 {
   "schema_version": "new_system.route_profiles.v1",
-  "system_id": "content_sys",
+  "system_id": "content-sys",
   "purpose": "Resolve right context for each task through visible route alerts and prompt contracts.",
   "docs": [
     {

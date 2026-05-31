@@ -1,5 +1,5 @@
 {
-  "schema_version": "content_sys.demo_toolchain_status.v1",
+  "schema_version": "content-sys.demo_toolchain_status.v1",
   "observed_at": "2026-05-31T09:18:40Z",
   "observer": "codex-observer",
   "backlog_id": "CS-CONTENT-DEMO-RENDER-E2E-20260531",
@@ -46,15 +46,15 @@
     "whisper": {
       "status": "downloaded",
       "name": "ggml-base.bin",
-      "path": "<cache-dir>/content_sys/models/whisper/ggml-base.bin",
+      "path": "<cache-dir>/content-sys/models/whisper/ggml-base.bin",
       "size": "141M",
       "source": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin"
     },
     "piper_voice": {
       "status": "downloaded",
       "name": "en_US-lessac-low",
-      "model_path": "<cache-dir>/content_sys/models/piper/en_US-lessac-low/en_US-lessac-low.onnx",
-      "config_path": "<cache-dir>/content_sys/models/piper/en_US-lessac-low/en_US-lessac-low.onnx.json",
+      "model_path": "<cache-dir>/content-sys/models/piper/en_US-lessac-low/en_US-lessac-low.onnx",
+      "config_path": "<cache-dir>/content-sys/models/piper/en_US-lessac-low/en_US-lessac-low.onnx.json",
       "size": "60M",
       "source": "https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/lessac/low"
     }
@@ -65,7 +65,7 @@
   ],
   "smoke_test": {
     "status": "passed",
-    "artifact_dir": "<tmp>/content_sys-smoke",
+    "artifact_dir": "<tmp>/content-sys-smoke",
     "transcript": "Hello demo system, the render pipeline is ready.",
     "artifacts": [
       "narration.wav",

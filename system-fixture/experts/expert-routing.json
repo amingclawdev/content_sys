@@ -1,6 +1,6 @@
 {
   "schema_version": "new_system.expert_routing.v1",
-  "system_id": "content_sys",
+  "system_id": "content-sys",
   "purpose": "Select bounded experts through route-owned context instead of ad hoc prompt injection.",
   "routing_policy": {
     "local_first": true,

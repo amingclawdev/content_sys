@@ -1,10 +1,10 @@
 {
-  "schema_version": "content_sys.new_system_fixture.v1",
+  "schema_version": "content-sys.new_system_fixture.v1",
   "fixture_id": "new-system",
   "fixture_version": "0.1.0",
   "purpose": "Portable baseline for creating a new file-driven, route-context-aware system.",
   "instantiation": {
-    "system_id": "content_sys",
+    "system_id": "content-sys",
     "system_name": "Content Production System",
     "owner": "project-maintainer",
     "project_root": "<repo-root>",

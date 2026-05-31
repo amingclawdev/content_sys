@@ -45,16 +45,16 @@ class ContentSystemFixtureTests(unittest.TestCase):
         self.assertNotIn("{{CREATED_AT}}", text)
 
         governance = json.loads((FIXTURE / "governance" / "aming-claw-project.json").read_text(encoding="utf-8"))
-        self.assertEqual(governance["project_id"], "content_sys")
+        self.assertEqual(governance["project_id"], "content-sys")
         self.assertEqual(governance["project_root"], "<repo-root>")
 
         manifest = json.loads((FIXTURE / "manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual(manifest["instantiation"]["system_id"], "content_sys")
+        self.assertEqual(manifest["instantiation"]["system_id"], "content-sys")
         self.assertEqual(manifest["instantiation"]["system_name"], "Content Production System")
         self.assertEqual(manifest["instantiation"]["project_root"], "<repo-root>")
 
         system_map = json.loads((FIXTURE / "map" / "system-map.json").read_text(encoding="utf-8"))
-        self.assertEqual(system_map["system_id"], "content_sys")
+        self.assertEqual(system_map["system_id"], "content-sys")
         self.assertEqual(system_map["system_name"], "Content Production System")
         self.assertEqual(system_map["owner"], "project-maintainer")
 
@@ -103,9 +103,9 @@ class ContentSystemFixtureTests(unittest.TestCase):
         evidence = json.loads((FIXTURE / "evidence" / "evidence-policy.json").read_text(encoding="utf-8"))
 
         protocol_names = {item["name"] for item in protocol_registry["protocols"]}
-        self.assertIn("content_sys.route.context.resolve.v1", protocol_names)
-        self.assertIn("content_sys.expert.route.v1", protocol_names)
-        self.assertIn("content_sys.demo.repro.evaluate.v1", protocol_names)
+        self.assertIn("content-sys.route.context.resolve.v1", protocol_names)
+        self.assertIn("content-sys.expert.route.v1", protocol_names)
+        self.assertIn("content-sys.demo.repro.evaluate.v1", protocol_names)
 
         lane_ids = {item["id"] for item in expert_routing["default_expert_lanes"]}
         self.assertTrue({"architecture", "governance", "qa_evidence"}.issubset(lane_ids))

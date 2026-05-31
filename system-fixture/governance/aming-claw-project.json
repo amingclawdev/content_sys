@@ -1,11 +1,11 @@
 {
   "schema_version": "new_system.aming_claw_project.v1",
-  "system_id": "content_sys",
-  "project_id": "content_sys",
+  "system_id": "content-sys",
+  "project_id": "content-sys",
   "project_root": "<repo-root>",
   "purpose": "Bind the system to backlog, graph, timeline, and close-gate governance.",
   "backlog": {
-    "id_prefix": "content_sys",
+    "id_prefix": "content-sys",
     "required_before_mutation": true,
     "required_fields": ["priority", "target_files", "acceptance_criteria", "provenance_paths"]
   },

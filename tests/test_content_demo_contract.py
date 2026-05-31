@@ -60,9 +60,9 @@ class ContentDemoContractTests(unittest.TestCase):
             (FIXTURE / "protocols" / "protocol-registry.json").read_text(encoding="utf-8")
         )
         names = {item["name"] for item in protocols["protocols"]}
-        self.assertIn("content_sys.content.demo.plan.v1", names)
-        self.assertIn("content_sys.content.render.pipeline.v1", names)
-        self.assertIn("content_sys.demo.repro.evaluate.v1", names)
+        self.assertIn("content-sys.content.demo.plan.v1", names)
+        self.assertIn("content-sys.content.render.pipeline.v1", names)
+        self.assertIn("content-sys.demo.repro.evaluate.v1", names)
 
         evidence = json.loads(
             (FIXTURE / "evidence" / "evidence-policy.json").read_text(encoding="utf-8")

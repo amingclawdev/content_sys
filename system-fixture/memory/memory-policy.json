@@ -1,6 +1,6 @@
 {
   "schema_version": "new_system.memory_policy.v1",
-  "system_id": "content_sys",
+  "system_id": "content-sys",
   "purpose": "Capture dogfood feedback and promote durable lessons without leaking private raw context.",
   "capture_policy": {
     "default_source_types": ["operator_note", "dogfood_feedback", "review_outcome", "route_failure"],

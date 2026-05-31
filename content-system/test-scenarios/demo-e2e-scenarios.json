@@ -1,5 +1,5 @@
 {
-  "schema_version": "content_sys.demo_e2e_scenarios.v1",
+  "schema_version": "content-sys.demo_e2e_scenarios.v1",
   "source": {
     "route_id": "route-20260531-9714f68dd7",
     "route_context_hash": "sha256:9f6da26487b5521b46c93f3966e8b93ededb15e4d2a5f9db10df1b619f0331f8",

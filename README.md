@@ -57,7 +57,7 @@ memory, and evidence layers are present.
 
 ## Aming Claw Bootstrap
 
-Recommended project id: `content_sys`
+Recommended project id: `content-sys`
 
 Reviewed bootstrap excludes:
 

@@ -1,6 +1,6 @@
 {
   "schema_version": "new_system.system_map.v1",
-  "system_id": "content_sys",
+  "system_id": "content-sys",
   "system_name": "Content Production System",
   "owner": "project-maintainer",
   "purpose": "Make the new system legible to agents through domains, files, dependencies, contracts, and reconcile hooks.",

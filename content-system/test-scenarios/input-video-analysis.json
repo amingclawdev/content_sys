@@ -1,5 +1,5 @@
 {
-  "schema_version": "content_sys.input_video_analysis.v1",
+  "schema_version": "content-sys.input_video_analysis.v1",
   "observed_at": "2026-05-31T09:35:26Z",
   "observer": "codex-observer",
   "backlog_id": "CS-CONTENT-DEMO-RENDER-E2E-20260531",
@@ -77,7 +77,7 @@
     },
     "whisper_transcript": {
       "tool": "whisper-cli 1.8.5",
-      "model": "<cache-dir>/content_sys/models/whisper/ggml-base.bin",
+      "model": "<cache-dir>/content-sys/models/whisper/ggml-base.bin",
       "text_path": "content-system/generated-output/input/transcript/whisper.txt",
       "vtt_path": "content-system/generated-output/input/transcript/whisper.vtt",
       "srt_path": "content-system/generated-output/input/transcript/whisper.srt",

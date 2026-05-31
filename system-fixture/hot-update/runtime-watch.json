@@ -1,6 +1,6 @@
 {
   "schema_version": "new_system.runtime_watch.v1",
-  "system_id": "content_sys",
+  "system_id": "content-sys",
   "purpose": "Define what can hot-load from files and what still requires runtime restart or reconnect.",
   "hot_update_model": {
     "file_backed_config_hot_loads": true,

@@ -1,6 +1,6 @@
 {
   "schema_version": "new_system.protocol_registry.v1",
-  "system_id": "content_sys",
+  "system_id": "content-sys",
   "purpose": "Define the starter file-backed protocols that make the system extensible without adding native MCP tools for every new behavior.",
   "load_policy": {
     "file_protocol_dirs": ["protocols"],
@@ -11,7 +11,7 @@
   },
   "protocols": [
     {
-      "name": "content_sys.runtime.status.v1",
+      "name": "content-sys.runtime.status.v1",
       "description": "Report loaded/current runtime hashes and restart guidance.",
       "handler": "runtime_status",
       "metadata": {
@@ -22,7 +22,7 @@
       }
     },
     {
-      "name": "content_sys.route.context.resolve.v1",
+      "name": "content-sys.route.context.resolve.v1",
       "description": "Resolve route context, visible alerts, and prompt contracts for a task.",
       "handler": "route_context_resolve",
       "metadata": {
@@ -33,7 +33,7 @@
       }
     },
     {
-      "name": "content_sys.expert.route.v1",
+      "name": "content-sys.expert.route.v1",
       "description": "Select local or public-source expert lanes for a task.",
       "handler": "expert_route",
       "metadata": {
@@ -44,7 +44,7 @@
       }
     },
     {
-      "name": "content_sys.memory.feedback.capture.v1",
+      "name": "content-sys.memory.feedback.capture.v1",
       "description": "Capture dogfood feedback into a private raw event with public-safe summary.",
       "handler": "feedback_capture",
       "metadata": {
@@ -55,7 +55,7 @@
       }
     },
     {
-      "name": "content_sys.evidence.report.v1",
+      "name": "content-sys.evidence.report.v1",
       "description": "Return the required evidence shape for dispatch, merge, or close gates.",
       "handler": "static_packet",
       "metadata": {
@@ -66,7 +66,7 @@
       }
     },
     {
-      "name": "content_sys.content.demo.plan.v1",
+      "name": "content-sys.content.demo.plan.v1",
       "description": "Return the content production demo contract: brief, storyboard, shot list, render pipeline, and evidence checkpoints.",
       "handler": "static_packet",
       "metadata": {
@@ -77,7 +77,7 @@
       }
     },
     {
-      "name": "content_sys.content.render.pipeline.v1",
+      "name": "content-sys.content.render.pipeline.v1",
       "description": "Return the reproducible capture, narration, caption, assembly, and QA pipeline for video demo production.",
       "handler": "static_packet",
       "metadata": {
@@ -88,7 +88,7 @@
       }
     },
     {
-      "name": "content_sys.demo.repro.evaluate.v1",
+      "name": "content-sys.demo.repro.evaluate.v1",
       "description": "Evaluate whether a commit plus prompt is strong enough to become the main public demo candidate.",
       "handler": "static_packet",
       "metadata": {

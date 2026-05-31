@@ -1,6 +1,6 @@
 {
   "schema_version": "new_system.evidence_policy.v1",
-  "system_id": "content_sys",
+  "system_id": "content-sys",
   "purpose": "Define the evidence needed before dispatch, merge, release, or backlog close.",
   "evidence_levels": [
     {

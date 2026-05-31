@@ -1,5 +1,5 @@
 {
-  "schema_version": "content_sys.demo_e2e_satisfaction.v1",
+  "schema_version": "content-sys.demo_e2e_satisfaction.v1",
   "evaluated_at": "2026-05-31T09:35:26Z",
   "evaluator": "codex-observer",
   "source_scenarios": "content-system/test-scenarios/demo-e2e-scenarios.json",
