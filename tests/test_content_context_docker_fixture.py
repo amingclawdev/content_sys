@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 import re
 import subprocess
 import unittest
@@ -83,13 +84,14 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
         self.assertIn("live route failed closed", text)
         self.assertIn("unsupported provider mode", text)
         self.assertIn("dry_run|fake_provider|receipt_only|live_provider", text)
-        self.assertIn("CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH", text)
-        self.assertIn("CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH", text)
-        self.assertIn("CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH", text)
-        self.assertIn("CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH", text)
-        self.assertIn("must be sha256:<64 lowercase hex chars>", text)
+        self.assertIn("CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND", text)
+        self.assertIn("CONTENT_CONTEXT_LIVE_PROVIDER_TIMEOUT_SECONDS", text)
+        self.assertIn("--provider-command", text)
+        self.assertIn("--provider-timeout-seconds", text)
+        self.assertIn("fake-provider cannot be used with live_provider", text)
+        self.assertIn("missing provider command", text)
 
-    def test_live_provider_mode_fails_closed_without_operator_proof_hashes(self):
+    def test_live_provider_mode_fails_closed_without_provider_command(self):
         result = subprocess.run(
             [
                 "bash",
@@ -97,7 +99,7 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
                 "--allow-docker",
                 "--allow-live-ai",
                 "--provider",
-                "fake-provider",
+                "real-provider",
                 "--provider-mode",
                 "live_provider",
             ],
@@ -109,8 +111,62 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
         )
 
         self.assertEqual(result.returncode, 2)
-        self.assertIn("missing live provider proof", result.stderr)
-        self.assertIn("CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH", result.stderr)
+        self.assertIn("missing provider command", result.stderr)
+
+    def test_live_provider_mode_rejects_legacy_hash_only_proof(self):
+        hash_ref = "sha256:" + ("a" * 64)
+        env = {
+            **os.environ,
+            "CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH": hash_ref,
+            "CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH": hash_ref,
+            "CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH": hash_ref,
+            "CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH": hash_ref,
+        }
+        result = subprocess.run(
+            [
+                "bash",
+                str(RUN_SH),
+                "--allow-docker",
+                "--allow-live-ai",
+                "--provider",
+                "real-provider",
+                "--provider-mode",
+                "live_provider",
+            ],
+            cwd=ROOT,
+            env=env,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("missing provider command", result.stderr)
+
+    def test_live_provider_mode_rejects_fake_provider_even_with_command(self):
+        result = subprocess.run(
+            [
+                "bash",
+                str(RUN_SH),
+                "--allow-docker",
+                "--allow-live-ai",
+                "--provider",
+                "fake-provider",
+                "--provider-mode",
+                "live_provider",
+                "--provider-command",
+                "printf ok",
+            ],
+            cwd=ROOT,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("fake-provider cannot be used with live_provider", result.stderr)
 
     def test_live_route_emits_provider_receipt_redaction_and_lane_evidence(self):
         text = RUN_SH.read_text(encoding="utf-8")
@@ -137,7 +193,7 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
         self.assertIn('evidence_mode = "schema_proof"', text)
         self.assertIn('model_call_mode = False', text)
         self.assertIn('provider_backed = False', text)
-        self.assertIn('evidence_mode = "operator_live_receipt_proof"', text)
+        self.assertIn('evidence_mode = "actual_provider_command_execution"', text)
         self.assertIn('model_call_mode = True', text)
         self.assertIn('provider_backed = True', text)
         self.assertIn('"proof_source": proof_source', text)
@@ -145,6 +201,11 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
         self.assertIn('"provider_receipt_hash"', text)
         self.assertIn('"call_proof_hash"', text)
         self.assertIn('"receipt_hash"', text)
+        self.assertIn('"command_hash"', text)
+        self.assertIn('"command_value_stored": False', text)
+        self.assertIn('"exit_code": provider_exit_code', text)
+        self.assertIn('"prompt_byte_count": prompt_byte_count', text)
+        self.assertIn('"model_output_byte_count": model_output_byte_count', text)
         self.assertIn('"model_call.prompt_hash"', text)
         self.assertIn('"model_call.model_output_hash"', text)
         self.assertIn('"overlap_windows"', text)
@@ -216,10 +277,8 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
             "CONTENT_CONTEXT_DOCKER_FLAG_PRESENT",
             "CONTENT_CONTEXT_LIVE_AI",
             "CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT",
-            "CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH",
-            "CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH",
-            "CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH",
-            "CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH",
+            "CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND",
+            "CONTENT_CONTEXT_LIVE_PROVIDER_TIMEOUT_SECONDS",
             "CONTENT_CONTEXT_MODEL",
             "CONTENT_CONTEXT_PROMPT_CONTRACT_ID",
             "CONTENT_CONTEXT_PROVIDER",
@@ -254,21 +313,20 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
         self.assertIn("--allow-live-ai", text)
         self.assertIn("--provider fake-provider", text)
         self.assertIn("--provider-mode live_provider", text)
+        self.assertIn("--provider-command", text)
         self.assertIn("schema proof only", text)
         self.assertIn("provider_backed=false", text)
         self.assertIn("calls_models=false", text)
         self.assertIn("evidence_mode=schema_proof", text)
-        self.assertIn("CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH", text)
-        self.assertIn("CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH", text)
-        self.assertIn("CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH", text)
-        self.assertIn("CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH", text)
-        self.assertIn("real provider-backed model call path", text)
-        self.assertIn("fails closed unless public-safe proof hashes are supplied", text)
+        self.assertIn("actual_provider_command_execution", text)
+        self.assertIn("Pre-supplied prompt/output/receipt/call-proof hashes are not accepted", text)
+        self.assertIn("`fake-provider` is rejected with `live_provider`", text)
         self.assertIn("provider_backed=true", text)
         self.assertIn("calls_models=true", text)
-        self.assertIn("evidence_mode=operator_live_receipt_proof", text)
         self.assertIn("only hashes, route refs", text)
-        self.assertIn("auth-bearing values are never written", text.lower())
+        self.assertIn("byte counts", text)
+        self.assertIn("auth-bearing values and provider command values are never written", text.lower())
+        self.assertIn("provider command values are never written", text.lower())
         self.assertIn("no raw prompt text", text.lower())
         self.assertIn("no raw model output text", text.lower())
         self.assertIn(LIVE_PROVIDER_RECEIPT_PATH, text)

@@ -331,8 +331,9 @@
         ],
         "fail_closed": true,
         "live_ai": "operator_approved",
-        "model_calls": "schema_proof_or_operator_live_receipt",
+        "model_calls": "schema_proof_or_operator_provider_command_execution",
         "normal_tests_call_providers": false,
+        "no_mock_fallback_success_path": true,
         "provider_required": true
       },
       "safety": {
@@ -355,16 +356,17 @@
         "mode": "docker_live_ai",
         "side_effect_class": "docker_live_ai",
         "route_id": "content_sys_docker_live_ai_fixture",
-        "route_context_hash": "sha256:6f435e22a7363fb21ba3eb31e6e68e4d5da1d26cfce493f4be979bea5934aec4",
-        "prompt_contract_id": "rprompt-25170fed1ccba69e",
-        "visible_injection_manifest_hash": "sha256:b87a905d9897ef60bfea6de2a99ae2bbb8cc7e59c3854d081ccd6fc695338517"
+        "route_context_hash": "sha256:7f6f099d340b53a61e7ac534c66e78789a458de922c4804cc63db9c121c2fca7",
+        "prompt_contract_id": "rprompt-0c7991745571345c",
+        "visible_injection_manifest_hash": "sha256:0a743a676f52aa6d2add16f1d589a751953a15cb68114dffd5edc4a2d54f74a0"
       },
       "route_refs": {
-        "dispatch_route_id": "route-20260601-152fbd1098",
-        "merge_queue_id": "mq-content-sys-live-ai-demo-20260601",
-        "prompt_contract_id": "rprompt-25170fed1ccba69e",
-        "route_context_hash": "sha256:6f435e22a7363fb21ba3eb31e6e68e4d5da1d26cfce493f4be979bea5934aec4",
-        "visible_injection_manifest_hash": "sha256:b87a905d9897ef60bfea6de2a99ae2bbb8cc7e59c3854d081ccd6fc695338517"
+        "dispatch_route_id": "route-20260601-6d44a3a771",
+        "manifest_route_id": "content_sys_docker_live_ai_fixture",
+        "merge_queue_id": "mq-content-sys-live-provider-call-20260601",
+        "prompt_contract_id": "rprompt-0c7991745571345c",
+        "route_context_hash": "sha256:7f6f099d340b53a61e7ac534c66e78789a458de922c4804cc63db9c121c2fca7",
+        "visible_injection_manifest_hash": "sha256:0a743a676f52aa6d2add16f1d589a751953a15cb68114dffd5edc4a2d54f74a0"
       },
       "provider_execution": {
         "schema_version": "content_sys.provider_execution.v1",
@@ -391,21 +393,22 @@
         "live_provider_requires_flags": [
           "--allow-docker",
           "--allow-live-ai",
-          "--provider"
+          "--provider",
+          "--provider-command"
         ],
-        "live_provider_requires_proof_fields": [
-          "CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH",
-          "CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH",
-          "CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH",
-          "CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH"
+        "live_provider_requires_command": true,
+        "live_provider_rejects_provider_labels": [
+          "fake-provider"
         ],
+        "live_provider_rejects_env_hash_only_proof": true,
         "live_provider_receipt_policy": {
           "calls_models": true,
-          "evidence_mode": "operator_live_receipt_proof",
+          "evidence_mode": "actual_provider_command_execution",
           "provider_backed": true,
           "raw_model_output_stored": false,
           "raw_prompt_stored": false,
-          "credential_values_stored": false
+          "credential_values_stored": false,
+          "command_value_stored": false
         },
         "live_provider_storage_policy": "hashes_and_receipts_only",
         "receipt_schema": "content_sys.provider_call_receipt.v1",
@@ -413,16 +416,31 @@
           "route_refs",
           "provider.name",
           "provider.mode",
+          "provider.command_hash",
           "model.identity_hash",
           "model_call.prompt_hash",
           "model_call.model_output_hash",
           "model_call.provider_receipt_hash",
-          "model_call.call_proof_hash"
+          "model_call.call_proof_hash",
+          "model_call.command_hash",
+          "model_call.exit_code",
+          "model_call.prompt_byte_count",
+          "model_call.model_output_byte_count",
+          "model_call.stderr_byte_count"
         ],
+        "provider_command_input": {
+          "flag": "--provider-command",
+          "env": "CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND",
+          "timeout_flag": "--provider-timeout-seconds",
+          "timeout_env": "CONTENT_CONTEXT_LIVE_PROVIDER_TIMEOUT_SECONDS",
+          "command_value_storage": "forbidden",
+          "command_hash_required": true
+        },
         "raw_storage_policy": {
           "model_output_text": "forbidden",
           "prompt_text": "forbidden",
-          "provider_credential_values": "forbidden"
+          "provider_credential_values": "forbidden",
+          "provider_command_value": "forbidden"
         },
         "auth_boundary": {
           "allowed_env_names": [
@@ -430,12 +448,11 @@
             "CONTENT_CONTEXT_PROVIDER_MODE",
             "CONTENT_CONTEXT_MODEL",
             "CONTENT_CONTEXT_PROVIDER_AUTH_ENV",
-            "CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH",
-            "CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH",
-            "CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH",
-            "CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH"
+            "CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND",
+            "CONTENT_CONTEXT_LIVE_PROVIDER_TIMEOUT_SECONDS"
           ],
           "auth_env_values_stored": false,
+          "command_value_stored": false,
           "credential_values_stored": false
         }
       },
@@ -536,12 +553,12 @@
         {
           "id": "provider_receipt_hash_schema",
           "kind": "hash_schema",
-          "expected": "route refs, provider label, model identity hash, prompt hash, model output hash"
+          "expected": "route refs, provider label, model identity hash, prompt hash, model output hash, command hash, exit status, and byte counts"
         },
         {
           "id": "live_provider_call_proof_gate",
           "kind": "route_gate",
-          "expected": "live_provider requires operator-supplied receipt, prompt, model-output, and call-proof hashes"
+          "expected": "live_provider requires an operator-supplied provider command executed inside the container; env hash-only proof is rejected"
         },
         {
           "id": "live_ai_redaction_report",
@@ -578,9 +595,9 @@
             "CONTENT_CONTEXT_SOURCE_MODE": "mounted",
             "CONTENT_CONTEXT_GOVERNANCE_MODE": "in_container_fresh_service",
             "CONTENT_CONTEXT_ROUTE_ID": "content_sys_docker_live_ai_fixture",
-            "CONTENT_CONTEXT_ROUTE_CONTEXT_HASH": "sha256:6f435e22a7363fb21ba3eb31e6e68e4d5da1d26cfce493f4be979bea5934aec4",
-            "CONTENT_CONTEXT_PROMPT_CONTRACT_ID": "rprompt-25170fed1ccba69e",
-            "CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH": "sha256:b87a905d9897ef60bfea6de2a99ae2bbb8cc7e59c3854d081ccd6fc695338517",
+            "CONTENT_CONTEXT_ROUTE_CONTEXT_HASH": "sha256:7f6f099d340b53a61e7ac534c66e78789a458de922c4804cc63db9c121c2fca7",
+            "CONTENT_CONTEXT_PROMPT_CONTRACT_ID": "rprompt-0c7991745571345c",
+            "CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH": "sha256:0a743a676f52aa6d2add16f1d589a751953a15cb68114dffd5edc4a2d54f74a0",
             "CONTENT_CONTEXT_ROUTE_MODE": "live_ai",
             "CONTENT_CONTEXT_LIVE_AI": "1",
             "CONTENT_CONTEXT_MODEL": "public-demo-model",

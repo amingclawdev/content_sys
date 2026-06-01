@@ -12,9 +12,9 @@ DEMO_ROUTE_CONTEXT_HASH = "sha256:1e768f87eca75260e4b8516550bd66e23b541cfe138d5a
 DEMO_PROMPT_CONTRACT_ID = "content_sys.docker_context_fixture.v1"
 DEMO_INJECTION_MANIFEST_HASH = "sha256:029f833c734ca401668a9ab476972f308fcbded0ad95561d1dd5893dd7969777"
 LIVE_ROUTE_ID = "content_sys_docker_live_ai_fixture"
-LIVE_ROUTE_CONTEXT_HASH = "sha256:6f435e22a7363fb21ba3eb31e6e68e4d5da1d26cfce493f4be979bea5934aec4"
-LIVE_PROMPT_CONTRACT_ID = "rprompt-25170fed1ccba69e"
-LIVE_INJECTION_MANIFEST_HASH = "sha256:b87a905d9897ef60bfea6de2a99ae2bbb8cc7e59c3854d081ccd6fc695338517"
+LIVE_ROUTE_CONTEXT_HASH = "sha256:7f6f099d340b53a61e7ac534c66e78789a458de922c4804cc63db9c121c2fca7"
+LIVE_PROMPT_CONTRACT_ID = "rprompt-0c7991745571345c"
+LIVE_INJECTION_MANIFEST_HASH = "sha256:0a743a676f52aa6d2add16f1d589a751953a15cb68114dffd5edc4a2d54f74a0"
 LIVE_RECEIPT_SCHEMA = "content_sys.provider_call_receipt.v1"
 LIVE_LANE_SCHEMA = "content_sys.live_ai_lane_evidence.v1"
 LIVE_REDACTION_SCHEMA = "content_sys.live_ai_redaction_report.v1"
@@ -205,9 +205,10 @@ class AmingClawTestRouteTests(unittest.TestCase):
         self.assertEqual(route["execution_policy"]["live_ai"], "operator_approved")
         self.assertEqual(
             route["execution_policy"]["model_calls"],
-            "schema_proof_or_operator_live_receipt",
+            "schema_proof_or_operator_provider_command_execution",
         )
         self.assertFalse(route["execution_policy"]["normal_tests_call_providers"])
+        self.assertTrue(route["execution_policy"]["no_mock_fallback_success_path"])
         self.assertTrue(route["execution_policy"]["provider_required"])
         self.assertTrue(route["safety"]["docker"])
         self.assertTrue(route["safety"]["fresh_home"])
@@ -245,8 +246,9 @@ class AmingClawTestRouteTests(unittest.TestCase):
         )
         self.assertEqual(
             route["route_refs"]["dispatch_route_id"],
-            "route-20260601-152fbd1098",
+            "route-20260601-6d44a3a771",
         )
+        self.assertEqual(route["route_refs"]["manifest_route_id"], LIVE_ROUTE_ID)
         self.assertEqual(provider_execution["provider_backed"], "live_provider_only")
         self.assertTrue(provider_execution["provider_required"])
         self.assertIn("dry_run", provider_execution["provider_modes"])
@@ -272,23 +274,21 @@ class AmingClawTestRouteTests(unittest.TestCase):
         )
         self.assertEqual(
             provider_execution["live_provider_requires_flags"],
-            ["--allow-docker", "--allow-live-ai", "--provider"],
+            ["--allow-docker", "--allow-live-ai", "--provider", "--provider-command"],
         )
-        self.assertEqual(
-            provider_execution["live_provider_requires_proof_fields"],
-            [
-                "CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH",
-                "CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH",
-                "CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH",
-                "CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH",
-            ],
+        self.assertTrue(provider_execution["live_provider_requires_command"])
+        self.assertTrue(provider_execution["live_provider_rejects_env_hash_only_proof"])
+        self.assertIn(
+            "fake-provider",
+            provider_execution["live_provider_rejects_provider_labels"],
         )
         self.assertEqual(
             provider_execution["live_provider_receipt_policy"],
             {
                 "calls_models": True,
+                "command_value_stored": False,
                 "credential_values_stored": False,
-                "evidence_mode": "operator_live_receipt_proof",
+                "evidence_mode": "actual_provider_command_execution",
                 "provider_backed": True,
                 "raw_model_output_stored": False,
                 "raw_prompt_stored": False,
@@ -299,6 +299,14 @@ class AmingClawTestRouteTests(unittest.TestCase):
             "hashes_and_receipts_only",
         )
         self.assertEqual(provider_execution["receipt_schema"], LIVE_RECEIPT_SCHEMA)
+        self.assertIn("provider.command_hash", provider_execution["receipt_hash_fields"])
+        self.assertIn("model_call.command_hash", provider_execution["receipt_hash_fields"])
+        self.assertIn("model_call.exit_code", provider_execution["receipt_hash_fields"])
+        self.assertIn("model_call.prompt_byte_count", provider_execution["receipt_hash_fields"])
+        self.assertIn(
+            "model_call.model_output_byte_count",
+            provider_execution["receipt_hash_fields"],
+        )
         self.assertIn("model_call.prompt_hash", provider_execution["receipt_hash_fields"])
         self.assertIn(
             "model_call.model_output_hash",
@@ -320,16 +328,34 @@ class AmingClawTestRouteTests(unittest.TestCase):
             provider_execution["raw_storage_policy"]["prompt_text"],
             "forbidden",
         )
+        self.assertEqual(
+            provider_execution["raw_storage_policy"]["provider_command_value"],
+            "forbidden",
+        )
+        self.assertEqual(
+            provider_execution["provider_command_input"]["flag"],
+            "--provider-command",
+        )
+        self.assertTrue(
+            provider_execution["provider_command_input"]["command_hash_required"]
+        )
+        self.assertEqual(
+            provider_execution["provider_command_input"]["command_value_storage"],
+            "forbidden",
+        )
         self.assertFalse(
             provider_execution["auth_boundary"]["credential_values_stored"]
         )
+        self.assertFalse(provider_execution["auth_boundary"]["command_value_stored"])
         self.assertFalse(provider_execution["auth_boundary"]["auth_env_values_stored"])
-        for env_name in provider_execution["live_provider_requires_proof_fields"]:
-            with self.subTest(env_name=env_name):
-                self.assertIn(
-                    env_name,
-                    provider_execution["auth_boundary"]["allowed_env_names"],
-                )
+        self.assertIn(
+            "CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND",
+            provider_execution["auth_boundary"]["allowed_env_names"],
+        )
+        self.assertIn(
+            "CONTENT_CONTEXT_LIVE_PROVIDER_TIMEOUT_SECONDS",
+            provider_execution["auth_boundary"]["allowed_env_names"],
+        )
         self.assertEqual(
             artifacts["live_ai_provider_receipt"]["schema_version"],
             LIVE_RECEIPT_SCHEMA,
@@ -355,7 +381,7 @@ class AmingClawTestRouteTests(unittest.TestCase):
             LIVE_RECEIPT_SCHEMA,
         )
         self.assertIn(
-            "operator-supplied receipt",
+            "operator-supplied provider command",
             evidence_requirements["live_provider_call_proof_gate"]["expected"],
         )
         self.assertEqual(

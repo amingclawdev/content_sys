@@ -43,16 +43,23 @@ bash docker/content-context-fixture/run.sh \
 
 Normal tests use the `fake-provider` dry-run path. That path proves the route contract, receipt schema, redaction report, and lane evidence without calling a real provider. Receipts from `dry_run`, `fake_provider`, and `receipt_only` are schema proof only: they must report `provider_backed=false`, `calls_models=false`, and `evidence_mode=schema_proof`.
 
-Operator-approved E2E can select the real provider contract mode by passing `--provider-mode live_provider` with the same required `--allow-docker`, `--allow-live-ai`, and `--provider` gates. This is the real provider-backed model call path, and it fails closed unless public-safe proof hashes are supplied:
+Operator-approved E2E can select the real provider contract mode by passing `--provider-mode live_provider` with the same required `--allow-docker`, `--allow-live-ai`, and `--provider` gates plus an explicit provider command:
 
-- `CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH`
-- `CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH`
-- `CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH`
-- `CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH`
+```sh
+bash docker/content-context-fixture/run.sh \
+  --allow-docker \
+  --allow-live-ai \
+  --provider public-provider-label \
+  --provider-mode live_provider \
+  --provider-command 'public-provider-cli --model public-demo-model' \
+  --provider-timeout-seconds 30
+```
 
-Each live proof value must be a `sha256:<64 lowercase hex chars>` reference. The fixture does not fabricate these hashes. With `live_provider`, the receipt reports `provider_backed=true`, `calls_models=true`, and `evidence_mode=operator_live_receipt_proof` only after the proof gate passes. The artifact policy remains unchanged: only hashes, route refs, provider labels, event status, and receipt metadata may be stored.
+The command is passed only for explicit `live_provider` runs. Inside the container, the fixture generates a public demo prompt, sends it to the operator command on stdin, hashes the prompt, stdout, stderr, command string, and call proof, then deletes the temporary prompt/output files. A nonzero exit or timeout fails closed. `fake-provider` is rejected with `live_provider`; use it only with `dry_run` or other schema-proof modes.
 
-The live route may receive public configuration names such as `CONTENT_CONTEXT_PROVIDER`, `CONTENT_CONTEXT_PROVIDER_MODE`, `CONTENT_CONTEXT_MODEL`, and `CONTENT_CONTEXT_PROVIDER_AUTH_ENV`. Auth-bearing values are never written to summaries, receipts, logs, or route plans. Provider labels and model names are treated as public metadata; model identity is recorded as a hash in the receipt.
+Pre-supplied prompt/output/receipt/call-proof hashes are not accepted as live-provider proof. With `live_provider`, the receipt reports `provider_backed=true`, `calls_models=true`, and `evidence_mode=actual_provider_command_execution` only after the in-container command exits successfully. The artifact policy remains unchanged: only hashes, route refs, provider/model labels, exit status, booleans, timestamps, and byte counts may be stored.
+
+The live route may receive public configuration names such as `CONTENT_CONTEXT_PROVIDER`, `CONTENT_CONTEXT_PROVIDER_MODE`, and `CONTENT_CONTEXT_MODEL`. Auth-bearing values and provider command values are never written to summaries, receipts, logs, or route plans. Provider labels and model names are treated as public metadata; model identity is recorded as a hash in the receipt.
 
 Expected live artifacts:
 
@@ -61,4 +68,4 @@ Expected live artifacts:
 - `/artifacts/content-sys-live-ai-redaction-report.json`
 - `/artifacts/content-sys-live-ai-public-run-log.json`
 
-The redaction policy is strict: no raw prompt text, no raw model output text, no credential values, no host paths, and no real media URLs. The provider receipt stores route refs, provider mode, model identity hash, prompt hash, model output hash, and receipt hash only. The lane evidence records Docker runtime, operator gate, provider receipt lanes, and overlap-window schema fields without storing provider payloads.
+The redaction policy is strict: no raw prompt text, no raw model output text, no credential values, no provider command values, no host paths, and no real media URLs. The provider receipt stores route refs, provider mode, model identity hash, command hash, prompt hash, model output hash, stderr hash, call-proof hash, receipt hash, exit status, and byte counts only. The lane evidence records Docker runtime, operator gate, provider receipt lanes, and overlap-window schema fields without storing provider payloads.

@@ -16,9 +16,9 @@ DETERMINISTIC_ROUTE_CONTEXT_HASH="sha256:1e768f87eca75260e4b8516550bd66e23b541cf
 DETERMINISTIC_PROMPT_CONTRACT_ID="content_sys.docker_context_fixture.v1"
 DETERMINISTIC_VISIBLE_INJECTION_MANIFEST_HASH="sha256:029f833c734ca401668a9ab476972f308fcbded0ad95561d1dd5893dd7969777"
 LIVE_ROUTE_ID="content_sys_docker_live_ai_fixture"
-LIVE_ROUTE_CONTEXT_HASH="sha256:6f435e22a7363fb21ba3eb31e6e68e4d5da1d26cfce493f4be979bea5934aec4"
-LIVE_PROMPT_CONTRACT_ID="rprompt-25170fed1ccba69e"
-LIVE_VISIBLE_INJECTION_MANIFEST_HASH="sha256:b87a905d9897ef60bfea6de2a99ae2bbb8cc7e59c3854d081ccd6fc695338517"
+LIVE_ROUTE_CONTEXT_HASH="sha256:7f6f099d340b53a61e7ac534c66e78789a458de922c4804cc63db9c121c2fca7"
+LIVE_PROMPT_CONTRACT_ID="rprompt-0c7991745571345c"
+LIVE_VISIBLE_INJECTION_MANIFEST_HASH="sha256:0a743a676f52aa6d2add16f1d589a751953a15cb68114dffd5edc4a2d54f74a0"
 CONTENT_CONTEXT_ROUTE_ID="${CONTENT_CONTEXT_ROUTE_ID:-$DETERMINISTIC_ROUTE_ID}"
 CONTENT_CONTEXT_ROUTE_CONTEXT_HASH="${CONTENT_CONTEXT_ROUTE_CONTEXT_HASH:-$DETERMINISTIC_ROUTE_CONTEXT_HASH}"
 CONTENT_CONTEXT_PROMPT_CONTRACT_ID="${CONTENT_CONTEXT_PROMPT_CONTRACT_ID:-$DETERMINISTIC_PROMPT_CONTRACT_ID}"
@@ -28,10 +28,8 @@ CONTENT_CONTEXT_LIVE_AI="${CONTENT_CONTEXT_LIVE_AI:-0}"
 CONTENT_CONTEXT_PROVIDER="${CONTENT_CONTEXT_PROVIDER:-}"
 CONTENT_CONTEXT_PROVIDER_MODE="${CONTENT_CONTEXT_PROVIDER_MODE:-dry_run}"
 CONTENT_CONTEXT_MODEL="${CONTENT_CONTEXT_MODEL:-public-demo-model}"
-CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH="${CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH:-}"
-CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH="${CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH:-}"
-CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH="${CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH:-}"
-CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH="${CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH:-}"
+CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND="${CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND:-}"
+CONTENT_CONTEXT_LIVE_PROVIDER_TIMEOUT_SECONDS="${CONTENT_CONTEXT_LIVE_PROVIDER_TIMEOUT_SECONDS:-30}"
 CONTENT_CONTEXT_DOCKER_FLAG_PRESENT="${CONTENT_CONTEXT_DOCKER_FLAG_PRESENT:-0}"
 CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT="${CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT:-0}"
 CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT="${CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT:-0}"
@@ -47,10 +45,8 @@ export CONTENT_CONTEXT_LIVE_AI
 export CONTENT_CONTEXT_PROVIDER
 export CONTENT_CONTEXT_PROVIDER_MODE
 export CONTENT_CONTEXT_MODEL
-export CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH
-export CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH
-export CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH
-export CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH
+export CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND
+export CONTENT_CONTEXT_LIVE_PROVIDER_TIMEOUT_SECONDS
 export CONTENT_CONTEXT_DOCKER_FLAG_PRESENT
 export CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT
 export CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT
@@ -105,6 +101,32 @@ parse_route_args() {
       --model=*)
         CONTENT_CONTEXT_MODEL="${1#--model=}"
         ;;
+      --provider-command)
+        shift
+        if [[ "$#" -eq 0 || -z "$1" ]]; then
+          printf 'missing value for --provider-command\n' >&2
+          return 2
+        fi
+        CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND="$1"
+        ;;
+      --provider-command=*)
+        CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND="${1#--provider-command=}"
+        if [[ -z "$CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND" ]]; then
+          printf 'missing value for --provider-command\n' >&2
+          return 2
+        fi
+        ;;
+      --provider-timeout-seconds)
+        shift
+        if [[ "$#" -eq 0 || -z "$1" ]]; then
+          printf 'missing value for --provider-timeout-seconds\n' >&2
+          return 2
+        fi
+        CONTENT_CONTEXT_LIVE_PROVIDER_TIMEOUT_SECONDS="$1"
+        ;;
+      --provider-timeout-seconds=*)
+        CONTENT_CONTEXT_LIVE_PROVIDER_TIMEOUT_SECONDS="${1#--provider-timeout-seconds=}"
+        ;;
       *)
         printf 'unknown content context fixture flag: %s\n' "$1" >&2
         return 2
@@ -116,10 +138,6 @@ parse_route_args() {
 
 live_route_requested() {
   [[ "$CONTENT_CONTEXT_LIVE_AI" == "1" || "$CONTENT_CONTEXT_ROUTE_MODE" == "live_ai" || "$CONTENT_CONTEXT_ROUTE_ID" == "$LIVE_ROUTE_ID" ]]
-}
-
-is_sha256_ref() {
-  [[ "$1" =~ ^sha256:[0-9a-f]{64}$ ]]
 }
 
 normalize_route_identity() {
@@ -172,23 +190,16 @@ validate_live_route_gate() {
   fi
 
   if [[ "$CONTENT_CONTEXT_PROVIDER_MODE" == "live_provider" ]]; then
-    local proof_missing=()
-    for proof_var in \
-      CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH \
-      CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH \
-      CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH \
-      CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH
-    do
-      if [[ -z "${!proof_var}" ]]; then
-        proof_missing+=("$proof_var")
-      elif ! is_sha256_ref "${!proof_var}"; then
-        printf 'live route failed closed: %s must be sha256:<64 lowercase hex chars>\n' "$proof_var" >&2
-        return 2
-      fi
-    done
-
-    if [[ "${#proof_missing[@]}" -gt 0 ]]; then
-      printf 'live route failed closed: missing live provider proof %s\n' "${proof_missing[*]}" >&2
+    if [[ "$CONTENT_CONTEXT_PROVIDER" == "fake-provider" ]]; then
+      printf 'live route failed closed: fake-provider cannot be used with live_provider\n' >&2
+      return 2
+    fi
+    if [[ -z "$CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND" ]]; then
+      printf 'live route failed closed: missing provider command; pass --provider-command or CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND for live_provider\n' >&2
+      return 2
+    fi
+    if ! [[ "$CONTENT_CONTEXT_LIVE_PROVIDER_TIMEOUT_SECONDS" =~ ^[0-9]+$ ]] || [[ "$CONTENT_CONTEXT_LIVE_PROVIDER_TIMEOUT_SECONDS" -lt 1 ]]; then
+      printf 'live route failed closed: provider timeout must be a positive integer\n' >&2
       return 2
     fi
   fi
@@ -227,14 +238,17 @@ host_run() {
     -e "CONTENT_CONTEXT_PROVIDER=$CONTENT_CONTEXT_PROVIDER"
     -e "CONTENT_CONTEXT_PROVIDER_MODE=$CONTENT_CONTEXT_PROVIDER_MODE"
     -e "CONTENT_CONTEXT_MODEL=$CONTENT_CONTEXT_MODEL"
-    -e "CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH=$CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH"
-    -e "CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH=$CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH"
-    -e "CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH=$CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH"
-    -e "CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH=$CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH"
     -e "CONTENT_CONTEXT_DOCKER_FLAG_PRESENT=$CONTENT_CONTEXT_DOCKER_FLAG_PRESENT"
     -e "CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT=$CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT"
     -e "CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT=$CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT"
   )
+
+  if [[ "$CONTENT_CONTEXT_PROVIDER_MODE" == "live_provider" ]]; then
+    docker_args+=(
+      -e "CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND=$CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND"
+      -e "CONTENT_CONTEXT_LIVE_PROVIDER_TIMEOUT_SECONDS=$CONTENT_CONTEXT_LIVE_PROVIDER_TIMEOUT_SECONDS"
+    )
+  fi
 
   if [[ "$SOURCE_MODE" == "mounted" ]]; then
     docker_args+=(
@@ -591,7 +605,7 @@ def privacy_status(privacy):
     for key, expected_value in expected.items():
         if privacy.get(key) != expected_value:
             return "failed"
-    if privacy.get("model_calls") not in {"forbidden", "schema_proof_only", "operator_live_receipt_proof"}:
+    if privacy.get("model_calls") not in {"forbidden", "schema_proof_only", "actual_provider_command_execution"}:
         return "failed"
     if privacy.get("provider_runtime") not in {"disabled", "operator_approved"}:
         return "failed"
@@ -715,7 +729,9 @@ import hashlib
 import json
 import os
 import pathlib
+import subprocess
 import sys
+import tempfile
 import time
 
 
@@ -730,6 +746,10 @@ def digest_text(text):
     return "sha256:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def digest_bytes(data):
+    return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
 def digest_json(data):
     return digest_text(json.dumps(data, sort_keys=True, separators=(",", ":")))
 
@@ -741,6 +761,80 @@ def write_json(path, data):
 def contract_path(path):
     text = str(path)
     return text[1:] if text.startswith("/") else text
+
+
+def execute_live_provider_command(command, timeout_seconds, route_refs, provider_name, provider_mode, model_name):
+    public_prompt = "\n".join(
+        [
+            "Public content-sys Docker live provider demo.",
+            "Return a short public-safe acknowledgement that no private context is needed.",
+            f"Route id: {route_refs['route_id']}",
+            f"Provider label: {provider_name}",
+            f"Provider mode: {provider_mode}",
+            f"Model label: {model_name or 'public-demo-model'}",
+        ]
+    ) + "\n"
+    command_hash = digest_text(command)
+    prompt_bytes = public_prompt.encode("utf-8")
+
+    with tempfile.TemporaryDirectory(prefix="content-sys-live-provider-") as tmp:
+        tmp_path = pathlib.Path(tmp)
+        prompt_path = tmp_path / "prompt.txt"
+        stdout_path = tmp_path / "stdout.bin"
+        stderr_path = tmp_path / "stderr.bin"
+        prompt_path.write_bytes(prompt_bytes)
+        with prompt_path.open("rb") as stdin_handle, stdout_path.open("wb") as stdout_handle, stderr_path.open("wb") as stderr_handle:
+            try:
+                result = subprocess.run(
+                    command,
+                    shell=True,
+                    stdin=stdin_handle,
+                    stdout=stdout_handle,
+                    stderr=stderr_handle,
+                    timeout=timeout_seconds,
+                    check=False,
+                )
+                timed_out = False
+            except subprocess.TimeoutExpired:
+                timed_out = True
+                result = None
+
+        stdout_bytes = stdout_path.read_bytes() if stdout_path.is_file() else b""
+        stderr_bytes = stderr_path.read_bytes() if stderr_path.is_file() else b""
+
+    prompt_hash = digest_bytes(prompt_bytes)
+    model_output_hash = digest_bytes(stdout_bytes)
+    stderr_hash = digest_bytes(stderr_bytes)
+    exit_code = 124 if timed_out else int(result.returncode)
+    status = "timeout" if timed_out else ("passed" if exit_code == 0 else "failed")
+    proof = {
+        "command_hash": command_hash,
+        "exit_code": exit_code,
+        "model_output_byte_count": len(stdout_bytes),
+        "model_output_hash": model_output_hash,
+        "prompt_byte_count": len(prompt_bytes),
+        "prompt_hash": prompt_hash,
+        "provider": provider_name,
+        "provider_mode": provider_mode,
+        "route_refs": route_refs,
+        "status": status,
+        "stderr_byte_count": len(stderr_bytes),
+        "stderr_hash": stderr_hash,
+        "timed_out": timed_out,
+    }
+    return {
+        "call_proof_hash": digest_json(proof),
+        "command_hash": command_hash,
+        "exit_code": exit_code,
+        "model_output_byte_count": len(stdout_bytes),
+        "model_output_hash": model_output_hash,
+        "prompt_byte_count": len(prompt_bytes),
+        "prompt_hash": prompt_hash,
+        "status": status,
+        "stderr_byte_count": len(stderr_bytes),
+        "stderr_hash": stderr_hash,
+        "timed_out": timed_out,
+    }
 
 
 route_refs = {
@@ -759,14 +853,57 @@ now = int(time.time())
 live_provider = provider_mode == "live_provider"
 
 if live_provider:
-    prompt_hash = os.environ.get("CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH", "")
-    model_output_hash = os.environ.get("CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH", "")
-    provider_receipt_hash = os.environ.get("CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH", "")
-    call_proof_hash = os.environ.get("CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH", "")
-    evidence_mode = "operator_live_receipt_proof"
+    provider_command = os.environ.get("CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND", "")
+    timeout_seconds = int(os.environ.get("CONTENT_CONTEXT_LIVE_PROVIDER_TIMEOUT_SECONDS", "30"))
+    execution = execute_live_provider_command(
+        provider_command,
+        timeout_seconds,
+        route_refs,
+        provider_name,
+        provider_mode,
+        model_name,
+    )
+    if execution["status"] != "passed":
+        print(
+            json.dumps(
+                {
+                    "exit_code": execution["exit_code"],
+                    "status": execution["status"],
+                    "timed_out": execution["timed_out"],
+                },
+                sort_keys=True,
+            ),
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    prompt_hash = execution["prompt_hash"]
+    model_output_hash = execution["model_output_hash"]
+    command_hash = execution["command_hash"]
+    stderr_hash = execution["stderr_hash"]
+    call_proof_hash = execution["call_proof_hash"]
+    provider_receipt_hash = digest_json(
+        {
+            "call_proof_hash": call_proof_hash,
+            "command_hash": command_hash,
+            "exit_code": execution["exit_code"],
+            "model_output_byte_count": execution["model_output_byte_count"],
+            "model_output_hash": model_output_hash,
+            "prompt_byte_count": execution["prompt_byte_count"],
+            "prompt_hash": prompt_hash,
+            "route_refs": route_refs,
+            "stderr_byte_count": execution["stderr_byte_count"],
+        }
+    )
+    evidence_mode = "actual_provider_command_execution"
     model_call_mode = True
     provider_backed = True
-    proof_source = "operator_supplied_public_hashes"
+    proof_source = "fixture_executed_operator_provider_command"
+    provider_execution_status = "passed"
+    provider_exit_code = execution["exit_code"]
+    model_output_byte_count = execution["model_output_byte_count"]
+    prompt_byte_count = execution["prompt_byte_count"]
+    stderr_byte_count = execution["stderr_byte_count"]
+    provider_timed_out = execution["timed_out"]
 else:
     prompt_hash = digest_text(
         "content-sys-live-ai-schema-proof-prompt-contract:" + route_refs["prompt_contract_id"]
@@ -779,22 +916,36 @@ else:
         + ":"
         + provider_mode
     )
+    command_hash = ""
+    stderr_hash = ""
     provider_receipt_hash = ""
     call_proof_hash = ""
     evidence_mode = "schema_proof"
     model_call_mode = False
     provider_backed = False
     proof_source = "fixture_generated_schema_receipt_only"
+    provider_execution_status = "not_run"
+    provider_exit_code = None
+    model_output_byte_count = 0
+    prompt_byte_count = 0
+    stderr_byte_count = 0
+    provider_timed_out = False
 receipt_core = {
     "hash_fields": [
         "route_refs",
         "provider.name",
         "provider.mode",
+        "provider.command_hash",
         "model.identity_hash",
         "model_call.prompt_hash",
         "model_call.model_output_hash",
         "model_call.provider_receipt_hash",
         "model_call.call_proof_hash",
+        "model_call.command_hash",
+        "model_call.exit_code",
+        "model_call.prompt_byte_count",
+        "model_call.model_output_byte_count",
+        "model_call.stderr_byte_count",
     ],
     "evidence_mode": evidence_mode,
     "model": {
@@ -804,17 +955,27 @@ receipt_core = {
     "model_call": {
         "calls_models": model_call_mode,
         "call_proof_hash": call_proof_hash,
+        "command_hash": command_hash,
+        "exit_code": provider_exit_code,
+        "model_output_byte_count": model_output_byte_count,
         "model_output_hash": model_output_hash,
         "provider_backed": provider_backed,
         "provider_receipt_hash": provider_receipt_hash,
+        "prompt_byte_count": prompt_byte_count,
         "prompt_hash": prompt_hash,
         "proof_source": proof_source,
         "raw_model_output_stored": False,
         "raw_prompt_stored": False,
         "schema_proof_only": not live_provider,
+        "stderr_byte_count": stderr_byte_count,
+        "stderr_hash": stderr_hash,
+        "timed_out": provider_timed_out,
     },
     "provider": {
+        "command_hash": command_hash,
+        "command_value_stored": False,
         "credential_values_stored": False,
+        "execution_status": provider_execution_status,
         "mode": provider_mode,
         "name": provider_name,
     },
@@ -1141,13 +1302,13 @@ privacy_boundary = {
 if live_ai_enabled:
     privacy_boundary.update(
         {
-            "model_calls": "operator_live_receipt_proof" if live_provider_mode else "schema_proof_only",
+            "model_calls": "actual_provider_command_execution" if live_provider_mode else "schema_proof_only",
             "provider_runtime": "operator_approved",
         }
     )
 live_ai_report = {
     "enabled": live_ai_enabled,
-    "evidence_mode": "operator_live_receipt_proof" if live_provider_mode else "schema_proof",
+    "evidence_mode": "actual_provider_command_execution" if live_provider_mode else "schema_proof",
     "provider_backed": live_provider_mode,
     "provider_mode": provider_mode,
     "provider_name": os.environ.get("CONTENT_CONTEXT_PROVIDER", ""),
