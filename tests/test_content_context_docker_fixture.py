@@ -1,7 +1,9 @@
 from pathlib import Path
+import json
 import os
 import re
 import subprocess
+import tempfile
 import unittest
 
 
@@ -214,6 +216,103 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
         self.assertIn('"credential_values_stored": False', text)
         self.assertIn("json_live_ai_evidence", text)
         self.assertIn("attach_live_ai_refs", text)
+
+    def test_live_ai_redaction_report_scans_public_artifact_contents(self):
+        text = RUN_SH.read_text(encoding="utf-8")
+
+        self.assertIn("def scan_public_artifacts", text)
+        self.assertIn('path.read_text(encoding="utf-8", errors="replace")', text)
+        self.assertIn("scan_paths = [receipt_path, lane_path, log_path]", text)
+        self.assertIn("scan_paths.append(summary_path)", text)
+        self.assertIn('"scan": scan_result', text)
+        self.assertIn('"status": "passed" if scan_result["passed"] else "failed"', text)
+        self.assertIn('raise SystemExit(2)', text)
+        for rule_id in [
+            "raw_prompt.full_prompt",
+            "raw_prompt.sentinel_line",
+            "raw_model_output.stdout_text",
+            "raw_provider_stderr.stderr_text",
+            "provider_command.value",
+            "credential.auth_env_value",
+            "credential.openai_key",
+            "credential.github_token",
+            "credential.aws_access_key",
+            "credential.named_secret",
+        ]:
+            with self.subTest(rule_id=rule_id):
+                self.assertIn(rule_id, text)
+
+    def test_live_provider_evidence_builder_success_probe_redacts_raw_values(self):
+        text = RUN_SH.read_text(encoding="utf-8")
+        match = re.search(
+            r"json_live_ai_evidence\(\).*?<<'PY'\n(.*?)\nPY\n}",
+            text,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(match)
+        builder_code = match.group(1)
+        command = (
+            "python3 -c 'import sys; sys.stdin.read(); "
+            "print(\"PUBLIC_SAFE_MODEL_OUTPUT_12345\")'"
+        )
+        raw_output = "PUBLIC_SAFE_MODEL_OUTPUT_12345"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            summary_path = tmp_path / "summary.json"
+            receipt_path = tmp_path / "receipt.json"
+            lane_path = tmp_path / "lane.json"
+            redaction_path = tmp_path / "redaction.json"
+            log_path = tmp_path / "log.json"
+            summary_path.write_text('{"live_ai": {}}\n', encoding="utf-8")
+            env = {
+                **os.environ,
+                "CONTENT_CONTEXT_LIVE_AI": "1",
+                "CONTENT_CONTEXT_PROVIDER": "real-provider",
+                "CONTENT_CONTEXT_PROVIDER_MODE": "live_provider",
+                "CONTENT_CONTEXT_MODEL": "public-demo-model",
+                "CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND": command,
+                "CONTENT_CONTEXT_LIVE_PROVIDER_TIMEOUT_SECONDS": "10",
+                "CONTENT_CONTEXT_ROUTE_ID": "content_sys_docker_live_ai_fixture",
+                "CONTENT_CONTEXT_ROUTE_CONTEXT_HASH": "sha256:7f6f099d340b53a61e7ac534c66e78789a458de922c4804cc63db9c121c2fca7",
+                "CONTENT_CONTEXT_PROMPT_CONTRACT_ID": "rprompt-0c7991745571345c",
+                "CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH": "sha256:0a743a676f52aa6d2add16f1d589a751953a15cb68114dffd5edc4a2d54f74a0",
+            }
+            result = subprocess.run(
+                [
+                    "python3",
+                    "-c",
+                    builder_code,
+                    str(summary_path),
+                    str(receipt_path),
+                    str(lane_path),
+                    str(redaction_path),
+                    str(log_path),
+                ],
+                cwd=ROOT,
+                env=env,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+            redaction = json.loads(redaction_path.read_text(encoding="utf-8"))
+            emitted_text = "\n".join(
+                path.read_text(encoding="utf-8")
+                for path in [receipt_path, lane_path, redaction_path, log_path, summary_path]
+            )
+
+        self.assertEqual(receipt["evidence_mode"], "actual_provider_command_execution")
+        self.assertTrue(receipt["model_call"]["provider_backed"])
+        self.assertEqual(receipt["provider"]["command_value_stored"], False)
+        self.assertEqual(redaction["status"], "passed")
+        self.assertEqual(redaction["scan"]["violation_count"], 0)
+        self.assertNotIn(command, emitted_text)
+        self.assertNotIn(raw_output, emitted_text)
+        self.assertNotIn("Public content-sys Docker live provider demo.", emitted_text)
 
     def test_run_script_emits_normalized_demo_visualization_evidence_artifact(self):
         text = RUN_SH.read_text(encoding="utf-8")

@@ -729,6 +729,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -763,17 +764,83 @@ def contract_path(path):
     return text[1:] if text.startswith("/") else text
 
 
+def file_digest(path):
+    if not path.is_file():
+        return None
+    return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def redactable_auth_env_values():
+    sensitive_name = re.compile(
+        r"(api[_-]?key|auth|bearer|credential|password|private[_-]?key|secret|token)",
+        re.IGNORECASE,
+    )
+    values = []
+    for name, value in os.environ.items():
+        if not value or len(value) < 8:
+            continue
+        if sensitive_name.search(name):
+            values.append(value)
+    return values
+
+
+def credential_rule_patterns():
+    return [
+        ("credential.openai_key", re.compile(r"\b" + "s" + r"k-[A-Za-z0-9]{20,}\b")),
+        ("credential.github_token", re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{20,}\b")),
+        ("credential.slack_token", re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{20,}\b")),
+        ("credential.aws_access_key", re.compile(r"\bA(?:KIA|SIA)[0-9A-Z]{16}\b")),
+        ("credential.jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b")),
+        ("credential.pem_secret_block", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+        ("credential.bearer", re.compile(r"\bbearer\s+[A-Za-z0-9._~+/=-]{20,}\b", re.IGNORECASE)),
+        ("credential.named_secret", re.compile(r"(api[_-]?key|access[_-]?token|client[_-]?secret|private[_-]?key)\s*[:=]\s*['\"]?[A-Za-z0-9._~+/=-]{12,}", re.IGNORECASE)),
+    ]
+
+
+def scan_public_artifacts(paths, forbidden_values):
+    checks = []
+    total_violations = 0
+    for path in paths:
+        artifact = {
+            "path": contract_path(path),
+            "sha256": file_digest(path),
+            "status": "missing" if not path.is_file() else "passed",
+            "violation_count": 0,
+            "violated_rule_ids": [],
+        }
+        if path.is_file():
+            text = path.read_text(encoding="utf-8", errors="replace")
+            for rule_id, forbidden_value in forbidden_values:
+                if forbidden_value and forbidden_value in text:
+                    artifact["violation_count"] += 1
+                    artifact["violated_rule_ids"].append(rule_id)
+            for rule_id, pattern in credential_rule_patterns():
+                if pattern.search(text):
+                    artifact["violation_count"] += 1
+                    artifact["violated_rule_ids"].append(rule_id)
+            if artifact["violation_count"]:
+                artifact["status"] = "failed"
+        artifact["violated_rule_ids"] = sorted(set(artifact["violated_rule_ids"]))
+        total_violations += artifact["violation_count"]
+        checks.append(artifact)
+    return {
+        "artifact_count": len(checks),
+        "checks": checks,
+        "passed": total_violations == 0 and all(check["status"] == "passed" for check in checks),
+        "violation_count": total_violations,
+    }
+
+
 def execute_live_provider_command(command, timeout_seconds, route_refs, provider_name, provider_mode, model_name):
-    public_prompt = "\n".join(
-        [
-            "Public content-sys Docker live provider demo.",
-            "Return a short public-safe acknowledgement that no private context is needed.",
-            f"Route id: {route_refs['route_id']}",
-            f"Provider label: {provider_name}",
-            f"Provider mode: {provider_mode}",
-            f"Model label: {model_name or 'public-demo-model'}",
-        ]
-    ) + "\n"
+    public_prompt_lines = [
+        "Public content-sys Docker live provider demo.",
+        "Return a short public-safe acknowledgement that no private context is needed.",
+        f"Route id: {route_refs['route_id']}",
+        f"Provider label: {provider_name}",
+        f"Provider mode: {provider_mode}",
+        f"Model label: {model_name or 'public-demo-model'}",
+    ]
+    public_prompt = "\n".join(public_prompt_lines) + "\n"
     command_hash = digest_text(command)
     prompt_bytes = public_prompt.encode("utf-8")
 
@@ -828,11 +895,15 @@ def execute_live_provider_command(command, timeout_seconds, route_refs, provider
         "exit_code": exit_code,
         "model_output_byte_count": len(stdout_bytes),
         "model_output_hash": model_output_hash,
+        "model_output_text_for_redaction_scan": stdout_bytes.decode("utf-8", errors="replace"),
         "prompt_byte_count": len(prompt_bytes),
         "prompt_hash": prompt_hash,
+        "prompt_text_for_redaction_scan": public_prompt,
+        "prompt_sentinel_lines_for_redaction_scan": public_prompt_lines,
         "status": status,
         "stderr_byte_count": len(stderr_bytes),
         "stderr_hash": stderr_hash,
+        "stderr_text_for_redaction_scan": stderr_bytes.decode("utf-8", errors="replace"),
         "timed_out": timed_out,
     }
 
@@ -900,6 +971,10 @@ if live_provider:
     proof_source = "fixture_executed_operator_provider_command"
     provider_execution_status = "passed"
     provider_exit_code = execution["exit_code"]
+    provider_model_output_text = execution["model_output_text_for_redaction_scan"]
+    provider_prompt_text = execution["prompt_text_for_redaction_scan"]
+    provider_prompt_sentinel_lines = execution["prompt_sentinel_lines_for_redaction_scan"]
+    provider_stderr_text = execution["stderr_text_for_redaction_scan"]
     model_output_byte_count = execution["model_output_byte_count"]
     prompt_byte_count = execution["prompt_byte_count"]
     stderr_byte_count = execution["stderr_byte_count"]
@@ -926,6 +1001,10 @@ else:
     proof_source = "fixture_generated_schema_receipt_only"
     provider_execution_status = "not_run"
     provider_exit_code = None
+    provider_model_output_text = ""
+    provider_prompt_text = ""
+    provider_prompt_sentinel_lines = []
+    provider_stderr_text = ""
     model_output_byte_count = 0
     prompt_byte_count = 0
     stderr_byte_count = 0
@@ -1031,26 +1110,6 @@ lane_evidence = {
     "status": "passed",
 }
 
-redaction_report = {
-    "artifact_id": "content_sys_live_ai_redaction_report",
-    "checked_artifacts": [
-        contract_path(receipt_path),
-        contract_path(lane_path),
-        contract_path(log_path),
-    ],
-    "credential_values_stored": False,
-    "raw_model_output_stored": False,
-    "raw_prompt_stored": False,
-    "redacted_fields": [
-        "prompt_text",
-        "model_output_text",
-        "provider_credential_values",
-    ],
-    "route_refs": route_refs,
-    "schema_version": "content_sys.live_ai_redaction_report.v1",
-    "status": "passed",
-}
-
 public_run_log = {
     "artifact_id": "content_sys_live_ai_public_run_log",
     "events": [
@@ -1082,13 +1141,80 @@ public_run_log = {
 
 write_json(receipt_path, receipt)
 write_json(lane_path, lane_evidence)
-write_json(redaction_path, redaction_report)
 write_json(log_path, public_run_log)
 
 if summary_path.is_file():
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     summary.setdefault("live_ai", {})["receipt_hash"] = receipt["receipt_hash"]
     summary_path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+scan_paths = [receipt_path, lane_path, log_path]
+if summary_path.is_file():
+    scan_paths.append(summary_path)
+forbidden_values = []
+if provider_prompt_text:
+    forbidden_values.append(("raw_prompt.full_prompt", provider_prompt_text))
+for line in provider_prompt_sentinel_lines:
+    forbidden_values.append(("raw_prompt.sentinel_line", line))
+if provider_model_output_text:
+    forbidden_values.append(("raw_model_output.stdout_text", provider_model_output_text))
+if provider_stderr_text:
+    forbidden_values.append(("raw_provider_stderr.stderr_text", provider_stderr_text))
+if live_provider and provider_command:
+    forbidden_values.append(("provider_command.value", provider_command))
+for value in redactable_auth_env_values():
+    forbidden_values.append(("credential.auth_env_value", value))
+
+scan_result = scan_public_artifacts(scan_paths, forbidden_values)
+redaction_report = {
+    "artifact_id": "content_sys_live_ai_redaction_report",
+    "checked_artifacts": [contract_path(path) for path in scan_paths],
+    "checked_artifact_count": scan_result["artifact_count"],
+    "credential_values_stored": False,
+    "forbidden_rule_ids": [
+        "raw_prompt.full_prompt",
+        "raw_prompt.sentinel_line",
+        "raw_model_output.stdout_text",
+        "raw_provider_stderr.stderr_text",
+        "provider_command.value",
+        "credential.auth_env_value",
+        "credential.openai_key",
+        "credential.github_token",
+        "credential.slack_token",
+        "credential.aws_access_key",
+        "credential.jwt",
+        "credential.pem_secret_block",
+        "credential.bearer",
+        "credential.named_secret",
+    ],
+    "raw_model_output_stored": False,
+    "raw_prompt_stored": False,
+    "redacted_fields": [
+        "prompt_text",
+        "model_output_text",
+        "provider_stderr_text",
+        "provider_command_value",
+        "provider_credential_values",
+    ],
+    "route_refs": route_refs,
+    "scan": scan_result,
+    "schema_version": "content_sys.live_ai_redaction_report.v1",
+    "status": "passed" if scan_result["passed"] else "failed",
+}
+write_json(redaction_path, redaction_report)
+
+if not scan_result["passed"]:
+    print(
+        json.dumps(
+            {
+                "status": "failed",
+                "violation_count": scan_result["violation_count"],
+            },
+            sort_keys=True,
+        ),
+        file=sys.stderr,
+    )
+    raise SystemExit(2)
 
 print(json.dumps({"status": "passed", "receipt_hash": receipt["receipt_hash"]}, indent=2, sort_keys=True))
 PY
