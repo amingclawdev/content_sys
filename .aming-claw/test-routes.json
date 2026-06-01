@@ -317,12 +317,12 @@
       "description": "Operator-approved Docker route contract for provider-backed live AI evidence. The fixture fails closed unless Docker, live-AI, and provider flags are explicit, and normal tests use a fake-provider dry-run receipt path.",
       "target_project": "content-sys",
       "target_ref": "main",
-      "lane": "docker_live_ai",
+      "lane": "docker_live_ai_observer_route",
       "runner": "commands",
       "lifecycle": "experimental",
       "side_effect_class": "docker_live_ai",
       "execution_policy": {
-        "lane": "docker_live_ai",
+        "lane": "docker_live_ai_observer_route",
         "autorun": false,
         "requires_flags": [
           "--allow-docker",

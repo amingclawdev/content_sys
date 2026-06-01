@@ -194,7 +194,7 @@ class AmingClawTestRouteTests(unittest.TestCase):
         route = routes_by_id()[LIVE_ROUTE_ID]
         [command] = route["commands"]
 
-        self.assertEqual(route["lane"], "docker_live_ai")
+        self.assertEqual(route["lane"], "docker_live_ai_observer_route")
         self.assertEqual(route["side_effect_class"], "docker_live_ai")
         self.assertFalse(route["execution_policy"]["autorun"])
         self.assertTrue(route["execution_policy"]["fail_closed"])
