@@ -11,6 +11,14 @@ DEMO_ROUTE_ID = "content_sys_docker_context_fixture"
 DEMO_ROUTE_CONTEXT_HASH = "sha256:1e768f87eca75260e4b8516550bd66e23b541cfe138d5a28b692d83aa91fd8f3"
 DEMO_PROMPT_CONTRACT_ID = "content_sys.docker_context_fixture.v1"
 DEMO_INJECTION_MANIFEST_HASH = "sha256:029f833c734ca401668a9ab476972f308fcbded0ad95561d1dd5893dd7969777"
+LIVE_ROUTE_ID = "content_sys_docker_live_ai_fixture"
+LIVE_ROUTE_CONTEXT_HASH = "sha256:6f435e22a7363fb21ba3eb31e6e68e4d5da1d26cfce493f4be979bea5934aec4"
+LIVE_PROMPT_CONTRACT_ID = "rprompt-25170fed1ccba69e"
+LIVE_INJECTION_MANIFEST_HASH = "sha256:b87a905d9897ef60bfea6de2a99ae2bbb8cc7e59c3854d081ccd6fc695338517"
+LIVE_RECEIPT_SCHEMA = "content_sys.provider_call_receipt.v1"
+LIVE_LANE_SCHEMA = "content_sys.live_ai_lane_evidence.v1"
+LIVE_REDACTION_SCHEMA = "content_sys.live_ai_redaction_report.v1"
+LIVE_LOG_SCHEMA = "content_sys.live_ai_public_run_log.v1"
 
 
 def routes_by_id():
@@ -26,6 +34,7 @@ class AmingClawTestRouteTests(unittest.TestCase):
         self.assertEqual(manifest["project_id"], "content-sys")
         self.assertIn("content_sys_public_fixture_tests", routes_by_id())
         self.assertIn("content_sys_docker_context_fixture", routes_by_id())
+        self.assertIn(LIVE_ROUTE_ID, routes_by_id())
 
     def test_public_fixture_route_is_deterministic_and_public_safe(self):
         route = routes_by_id()["content_sys_public_fixture_tests"]
@@ -70,6 +79,19 @@ class AmingClawTestRouteTests(unittest.TestCase):
         self.assertFalse(route["safety"]["local_memory_dependency"])
         self.assertEqual(route["dependencies"][0]["id"], "docker_fixture")
         self.assertEqual(route["dependencies"][0]["kind"], "capability")
+
+    def test_docker_context_fixture_remains_no_model_by_default(self):
+        route = routes_by_id()["content_sys_docker_context_fixture"]
+        [command] = route["commands"]
+        [fixture] = route["fixtures"]
+
+        self.assertEqual(route["execution_policy"]["live_ai"], "disabled")
+        self.assertEqual(route["execution_policy"]["model_calls"], "forbidden")
+        self.assertFalse(route["safety"]["live_ai"])
+        self.assertFalse(route["safety"]["calls_models"])
+        self.assertFalse(fixture["calls_models"])
+        self.assertNotIn("--allow-live-ai", command["command"])
+        self.assertNotIn("CONTENT_CONTEXT_LIVE_AI", command["env"])
 
     def test_docker_context_fixture_declares_container_governance_boundary(self):
         route = routes_by_id()["content_sys_docker_context_fixture"]
@@ -167,6 +189,208 @@ class AmingClawTestRouteTests(unittest.TestCase):
         self.assertEqual(command["env"]["CONTENT_SYS_REF"], "worktree")
         self.assertEqual(command["env"]["AMING_CLAW_REF"], "main")
         self.assertIn("bootstrap_gate_probe", route["test_flow_route"]["evidence_ids"])
+
+    def test_live_docker_ai_route_requires_explicit_docker_live_ai_and_provider_flags(self):
+        route = routes_by_id()[LIVE_ROUTE_ID]
+        [command] = route["commands"]
+
+        self.assertEqual(route["lane"], "docker_live_ai")
+        self.assertEqual(route["side_effect_class"], "docker_live_ai")
+        self.assertFalse(route["execution_policy"]["autorun"])
+        self.assertTrue(route["execution_policy"]["fail_closed"])
+        self.assertEqual(
+            route["execution_policy"]["requires_flags"],
+            ["--allow-docker", "--allow-live-ai", "--provider"],
+        )
+        self.assertEqual(route["execution_policy"]["live_ai"], "operator_approved")
+        self.assertEqual(
+            route["execution_policy"]["model_calls"],
+            "schema_proof_or_operator_live_receipt",
+        )
+        self.assertFalse(route["execution_policy"]["normal_tests_call_providers"])
+        self.assertTrue(route["execution_policy"]["provider_required"])
+        self.assertTrue(route["safety"]["docker"])
+        self.assertTrue(route["safety"]["fresh_home"])
+        self.assertTrue(route["safety"]["fresh_docker_runtime"])
+        self.assertTrue(route["safety"]["live_ai"])
+        self.assertTrue(route["safety"]["calls_models"])
+        self.assertEqual(route["safety"]["raw_model_output_storage"], "forbidden")
+        self.assertEqual(route["safety"]["raw_prompt_storage"], "forbidden")
+        self.assertIn("--allow-docker", command["command"])
+        self.assertIn("--allow-live-ai", command["command"])
+        self.assertIn("--provider", command["command"])
+        self.assertIn("fake-provider", command["command"])
+        self.assertIn("--provider-mode", command["command"])
+        self.assertIn("dry_run", command["command"])
+        self.assertEqual(command["env"]["CONTENT_CONTEXT_LIVE_AI"], "1")
+        self.assertEqual(command["env"]["CONTENT_CONTEXT_ROUTE_MODE"], "live_ai")
+
+    def test_live_docker_ai_route_declares_route_refs_and_provider_receipt_schema(self):
+        route = routes_by_id()[LIVE_ROUTE_ID]
+        provider_execution = route["provider_execution"]
+        artifacts = {artifact["id"]: artifact for artifact in route["artifacts"]}
+
+        self.assertEqual(route["route_context"]["route_id"], LIVE_ROUTE_ID)
+        self.assertEqual(
+            route["route_context"]["route_context_hash"],
+            LIVE_ROUTE_CONTEXT_HASH,
+        )
+        self.assertEqual(
+            route["route_context"]["prompt_contract_id"],
+            LIVE_PROMPT_CONTRACT_ID,
+        )
+        self.assertEqual(
+            route["route_context"]["visible_injection_manifest_hash"],
+            LIVE_INJECTION_MANIFEST_HASH,
+        )
+        self.assertEqual(
+            route["route_refs"]["dispatch_route_id"],
+            "route-20260601-152fbd1098",
+        )
+        self.assertEqual(provider_execution["provider_backed"], "live_provider_only")
+        self.assertTrue(provider_execution["provider_required"])
+        self.assertIn("dry_run", provider_execution["provider_modes"])
+        self.assertIn("fake_provider", provider_execution["provider_modes"])
+        self.assertIn("receipt_only", provider_execution["provider_modes"])
+        self.assertIn("live_provider", provider_execution["provider_modes"])
+        self.assertEqual(
+            provider_execution["schema_proof_modes"],
+            ["dry_run", "fake_provider", "receipt_only"],
+        )
+        self.assertEqual(
+            provider_execution["schema_proof_receipt_policy"],
+            {
+                "calls_models": False,
+                "evidence_mode": "schema_proof",
+                "provider_backed": False,
+            },
+        )
+        self.assertEqual(provider_execution["normal_tests_provider_mode"], "dry_run")
+        self.assertEqual(
+            provider_execution["operator_e2e_provider_mode"],
+            "live_provider",
+        )
+        self.assertEqual(
+            provider_execution["live_provider_requires_flags"],
+            ["--allow-docker", "--allow-live-ai", "--provider"],
+        )
+        self.assertEqual(
+            provider_execution["live_provider_requires_proof_fields"],
+            [
+                "CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH",
+                "CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH",
+                "CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH",
+                "CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH",
+            ],
+        )
+        self.assertEqual(
+            provider_execution["live_provider_receipt_policy"],
+            {
+                "calls_models": True,
+                "credential_values_stored": False,
+                "evidence_mode": "operator_live_receipt_proof",
+                "provider_backed": True,
+                "raw_model_output_stored": False,
+                "raw_prompt_stored": False,
+            },
+        )
+        self.assertEqual(
+            provider_execution["live_provider_storage_policy"],
+            "hashes_and_receipts_only",
+        )
+        self.assertEqual(provider_execution["receipt_schema"], LIVE_RECEIPT_SCHEMA)
+        self.assertIn("model_call.prompt_hash", provider_execution["receipt_hash_fields"])
+        self.assertIn(
+            "model_call.model_output_hash",
+            provider_execution["receipt_hash_fields"],
+        )
+        self.assertIn(
+            "model_call.provider_receipt_hash",
+            provider_execution["receipt_hash_fields"],
+        )
+        self.assertIn(
+            "model_call.call_proof_hash",
+            provider_execution["receipt_hash_fields"],
+        )
+        self.assertEqual(
+            provider_execution["raw_storage_policy"]["model_output_text"],
+            "forbidden",
+        )
+        self.assertEqual(
+            provider_execution["raw_storage_policy"]["prompt_text"],
+            "forbidden",
+        )
+        self.assertFalse(
+            provider_execution["auth_boundary"]["credential_values_stored"]
+        )
+        self.assertFalse(provider_execution["auth_boundary"]["auth_env_values_stored"])
+        for env_name in provider_execution["live_provider_requires_proof_fields"]:
+            with self.subTest(env_name=env_name):
+                self.assertIn(
+                    env_name,
+                    provider_execution["auth_boundary"]["allowed_env_names"],
+                )
+        self.assertEqual(
+            artifacts["live_ai_provider_receipt"]["schema_version"],
+            LIVE_RECEIPT_SCHEMA,
+        )
+
+    def test_live_docker_ai_route_declares_privacy_and_concurrency_artifacts(self):
+        route = routes_by_id()[LIVE_ROUTE_ID]
+        evidence_ids = set(route["test_flow_route"]["evidence_ids"])
+        evidence_requirements = {
+            requirement["id"]: requirement
+            for requirement in route["evidence_requirements"]
+        }
+        artifacts = {artifact["id"]: artifact for artifact in route["artifacts"]}
+        concurrency = route["concurrency_evidence"]
+
+        self.assertIn("provider_model_call_receipt", evidence_ids)
+        self.assertIn("live_provider_call_proof_gate", evidence_ids)
+        self.assertIn("live_ai_redaction_report", evidence_ids)
+        self.assertIn("live_ai_lane_evidence", evidence_ids)
+        self.assertIn("live_ai_public_run_log", evidence_ids)
+        self.assertEqual(
+            evidence_requirements["provider_model_call_receipt"]["expected"],
+            LIVE_RECEIPT_SCHEMA,
+        )
+        self.assertIn(
+            "operator-supplied receipt",
+            evidence_requirements["live_provider_call_proof_gate"]["expected"],
+        )
+        self.assertEqual(
+            evidence_requirements["live_ai_redaction_report"]["expected"],
+            LIVE_REDACTION_SCHEMA,
+        )
+        self.assertEqual(
+            evidence_requirements["live_ai_lane_evidence"]["expected"],
+            LIVE_LANE_SCHEMA,
+        )
+        self.assertEqual(
+            evidence_requirements["live_ai_public_run_log"]["expected"],
+            LIVE_LOG_SCHEMA,
+        )
+        self.assertEqual(concurrency["schema_version"], LIVE_LANE_SCHEMA)
+        self.assertTrue(concurrency["requires_lane_start_end"])
+        self.assertTrue(concurrency["requires_overlap_windows"])
+        self.assertFalse(concurrency["stores_raw_provider_payload"])
+        self.assertIn("provider_receipt", concurrency["expected_lanes"])
+        self.assertIn(
+            "docker_runtime_provider_receipt_window",
+            concurrency["expected_overlap_windows"],
+        )
+        self.assertEqual(
+            artifacts["live_ai_lane_evidence"]["schema_version"],
+            LIVE_LANE_SCHEMA,
+        )
+        self.assertEqual(
+            artifacts["live_ai_redaction_report"]["schema_version"],
+            LIVE_REDACTION_SCHEMA,
+        )
+        self.assertEqual(
+            artifacts["live_ai_public_run_log"]["schema_version"],
+            LIVE_LOG_SCHEMA,
+        )
 
 
 if __name__ == "__main__":

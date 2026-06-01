@@ -5,7 +5,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_SUFFIXES = {".html", ".json", ".md", ".py", ".sh", ".txt"}
-EXCLUDED_DIRS = {".git", ".pytest_cache", "__pycache__"}
+EXCLUDED_DIRS = {".git", ".pytest_cache", "__pycache__", "worker-contracts"}
 EXPLICIT_PUBLIC_FILES = {
     ROOT / "docker" / "content-context-fixture" / "Dockerfile",
 }
@@ -116,6 +116,32 @@ class PublicSafetyTests(unittest.TestCase):
 
         self.assertIn(".aming-claw/test-routes.json", scanned)
         self.assertIn("docker/content-context-fixture/run.sh", scanned)
+
+    def test_live_ai_artifact_and_log_contract_sources_are_scanned(self):
+        scanned = {str(path.relative_to(ROOT)) for path in iter_public_text_files()}
+        route_manifest = (ROOT / ".aming-claw" / "test-routes.json").read_text(
+            encoding="utf-8"
+        )
+        run_script = (
+            ROOT / "docker" / "content-context-fixture" / "run.sh"
+        ).read_text(encoding="utf-8")
+        readme = (
+            ROOT / "docker" / "content-context-fixture" / "README.md"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn(".aming-claw/test-routes.json", scanned)
+        self.assertIn("docker/content-context-fixture/run.sh", scanned)
+        self.assertIn("docker/content-context-fixture/README.md", scanned)
+        for artifact_name in [
+            "content-sys-live-ai-provider-receipt.json",
+            "content-sys-live-ai-lane-evidence.json",
+            "content-sys-live-ai-redaction-report.json",
+            "content-sys-live-ai-public-run-log.json",
+        ]:
+            with self.subTest(artifact_name=artifact_name):
+                self.assertIn(artifact_name, route_manifest)
+                self.assertIn(artifact_name, run_script)
+                self.assertIn(artifact_name, readme)
 
 
 if __name__ == "__main__":

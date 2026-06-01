@@ -11,10 +11,30 @@ AMING_CLAW_REF="${AMING_CLAW_REF:-main}"
 CONTENT_CONTEXT_GOVERNANCE_MODE="${CONTENT_CONTEXT_GOVERNANCE_MODE:-in_container_fresh_service}"
 GOVERNANCE_URL="${GOVERNANCE_URL:-http://127.0.0.1:40000}"
 GOVERNANCE_PORT="${GOVERNANCE_PORT:-40000}"
-CONTENT_CONTEXT_ROUTE_ID="${CONTENT_CONTEXT_ROUTE_ID:-content_sys_docker_context_fixture}"
-CONTENT_CONTEXT_ROUTE_CONTEXT_HASH="${CONTENT_CONTEXT_ROUTE_CONTEXT_HASH:-sha256:1e768f87eca75260e4b8516550bd66e23b541cfe138d5a28b692d83aa91fd8f3}"
-CONTENT_CONTEXT_PROMPT_CONTRACT_ID="${CONTENT_CONTEXT_PROMPT_CONTRACT_ID:-content_sys.docker_context_fixture.v1}"
-CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH="${CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH:-sha256:029f833c734ca401668a9ab476972f308fcbded0ad95561d1dd5893dd7969777}"
+DETERMINISTIC_ROUTE_ID="content_sys_docker_context_fixture"
+DETERMINISTIC_ROUTE_CONTEXT_HASH="sha256:1e768f87eca75260e4b8516550bd66e23b541cfe138d5a28b692d83aa91fd8f3"
+DETERMINISTIC_PROMPT_CONTRACT_ID="content_sys.docker_context_fixture.v1"
+DETERMINISTIC_VISIBLE_INJECTION_MANIFEST_HASH="sha256:029f833c734ca401668a9ab476972f308fcbded0ad95561d1dd5893dd7969777"
+LIVE_ROUTE_ID="content_sys_docker_live_ai_fixture"
+LIVE_ROUTE_CONTEXT_HASH="sha256:6f435e22a7363fb21ba3eb31e6e68e4d5da1d26cfce493f4be979bea5934aec4"
+LIVE_PROMPT_CONTRACT_ID="rprompt-25170fed1ccba69e"
+LIVE_VISIBLE_INJECTION_MANIFEST_HASH="sha256:b87a905d9897ef60bfea6de2a99ae2bbb8cc7e59c3854d081ccd6fc695338517"
+CONTENT_CONTEXT_ROUTE_ID="${CONTENT_CONTEXT_ROUTE_ID:-$DETERMINISTIC_ROUTE_ID}"
+CONTENT_CONTEXT_ROUTE_CONTEXT_HASH="${CONTENT_CONTEXT_ROUTE_CONTEXT_HASH:-$DETERMINISTIC_ROUTE_CONTEXT_HASH}"
+CONTENT_CONTEXT_PROMPT_CONTRACT_ID="${CONTENT_CONTEXT_PROMPT_CONTRACT_ID:-$DETERMINISTIC_PROMPT_CONTRACT_ID}"
+CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH="${CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH:-$DETERMINISTIC_VISIBLE_INJECTION_MANIFEST_HASH}"
+CONTENT_CONTEXT_ROUTE_MODE="${CONTENT_CONTEXT_ROUTE_MODE:-deterministic}"
+CONTENT_CONTEXT_LIVE_AI="${CONTENT_CONTEXT_LIVE_AI:-0}"
+CONTENT_CONTEXT_PROVIDER="${CONTENT_CONTEXT_PROVIDER:-}"
+CONTENT_CONTEXT_PROVIDER_MODE="${CONTENT_CONTEXT_PROVIDER_MODE:-dry_run}"
+CONTENT_CONTEXT_MODEL="${CONTENT_CONTEXT_MODEL:-public-demo-model}"
+CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH="${CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH:-}"
+CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH="${CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH:-}"
+CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH="${CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH:-}"
+CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH="${CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH:-}"
+CONTENT_CONTEXT_DOCKER_FLAG_PRESENT="${CONTENT_CONTEXT_DOCKER_FLAG_PRESENT:-0}"
+CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT="${CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT:-0}"
+CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT="${CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT:-0}"
 export CONTENT_CONTEXT_GOVERNANCE_MODE
 export GOVERNANCE_URL
 export GOVERNANCE_PORT
@@ -22,12 +42,167 @@ export CONTENT_CONTEXT_ROUTE_ID
 export CONTENT_CONTEXT_ROUTE_CONTEXT_HASH
 export CONTENT_CONTEXT_PROMPT_CONTRACT_ID
 export CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH
+export CONTENT_CONTEXT_ROUTE_MODE
+export CONTENT_CONTEXT_LIVE_AI
+export CONTENT_CONTEXT_PROVIDER
+export CONTENT_CONTEXT_PROVIDER_MODE
+export CONTENT_CONTEXT_MODEL
+export CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH
+export CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH
+export CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH
+export CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH
+export CONTENT_CONTEXT_DOCKER_FLAG_PRESENT
+export CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT
+export CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT
+
+parse_route_args() {
+  while [[ "$#" -gt 0 ]]; do
+    case "$1" in
+      --allow-docker)
+        CONTENT_CONTEXT_DOCKER_FLAG_PRESENT="1"
+        ;;
+      --allow-live-ai)
+        CONTENT_CONTEXT_LIVE_AI="1"
+        CONTENT_CONTEXT_ROUTE_MODE="live_ai"
+        CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT="1"
+        ;;
+      --provider)
+        shift
+        if [[ "$#" -eq 0 || -z "$1" ]]; then
+          printf 'missing value for --provider\n' >&2
+          return 2
+        fi
+        CONTENT_CONTEXT_PROVIDER="$1"
+        CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT="1"
+        ;;
+      --provider=*)
+        CONTENT_CONTEXT_PROVIDER="${1#--provider=}"
+        if [[ -z "$CONTENT_CONTEXT_PROVIDER" ]]; then
+          printf 'missing value for --provider\n' >&2
+          return 2
+        fi
+        CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT="1"
+        ;;
+      --provider-mode)
+        shift
+        if [[ "$#" -eq 0 || -z "$1" ]]; then
+          printf 'missing value for --provider-mode\n' >&2
+          return 2
+        fi
+        CONTENT_CONTEXT_PROVIDER_MODE="$1"
+        ;;
+      --provider-mode=*)
+        CONTENT_CONTEXT_PROVIDER_MODE="${1#--provider-mode=}"
+        ;;
+      --model)
+        shift
+        if [[ "$#" -eq 0 || -z "$1" ]]; then
+          printf 'missing value for --model\n' >&2
+          return 2
+        fi
+        CONTENT_CONTEXT_MODEL="$1"
+        ;;
+      --model=*)
+        CONTENT_CONTEXT_MODEL="${1#--model=}"
+        ;;
+      *)
+        printf 'unknown content context fixture flag: %s\n' "$1" >&2
+        return 2
+        ;;
+    esac
+    shift
+  done
+}
+
+live_route_requested() {
+  [[ "$CONTENT_CONTEXT_LIVE_AI" == "1" || "$CONTENT_CONTEXT_ROUTE_MODE" == "live_ai" || "$CONTENT_CONTEXT_ROUTE_ID" == "$LIVE_ROUTE_ID" ]]
+}
+
+is_sha256_ref() {
+  [[ "$1" =~ ^sha256:[0-9a-f]{64}$ ]]
+}
+
+normalize_route_identity() {
+  if live_route_requested; then
+    CONTENT_CONTEXT_LIVE_AI="1"
+    CONTENT_CONTEXT_ROUTE_MODE="live_ai"
+    if [[ "$CONTENT_CONTEXT_ROUTE_ID" == "$DETERMINISTIC_ROUTE_ID" ]]; then
+      CONTENT_CONTEXT_ROUTE_ID="$LIVE_ROUTE_ID"
+    fi
+    if [[ "$CONTENT_CONTEXT_ROUTE_CONTEXT_HASH" == "$DETERMINISTIC_ROUTE_CONTEXT_HASH" ]]; then
+      CONTENT_CONTEXT_ROUTE_CONTEXT_HASH="$LIVE_ROUTE_CONTEXT_HASH"
+    fi
+    if [[ "$CONTENT_CONTEXT_PROMPT_CONTRACT_ID" == "$DETERMINISTIC_PROMPT_CONTRACT_ID" ]]; then
+      CONTENT_CONTEXT_PROMPT_CONTRACT_ID="$LIVE_PROMPT_CONTRACT_ID"
+    fi
+    if [[ "$CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH" == "$DETERMINISTIC_VISIBLE_INJECTION_MANIFEST_HASH" ]]; then
+      CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH="$LIVE_VISIBLE_INJECTION_MANIFEST_HASH"
+    fi
+  fi
+}
+
+validate_live_route_gate() {
+  if ! live_route_requested; then
+    return 0
+  fi
+
+  case "$CONTENT_CONTEXT_PROVIDER_MODE" in
+    dry_run|fake_provider|receipt_only|live_provider)
+      ;;
+    *)
+      printf 'live route failed closed: unsupported provider mode %s\n' "$CONTENT_CONTEXT_PROVIDER_MODE" >&2
+      return 2
+      ;;
+  esac
+
+  local missing=()
+  if [[ "$CONTENT_CONTEXT_DOCKER_FLAG_PRESENT" != "1" ]]; then
+    missing+=("--allow-docker")
+  fi
+  if [[ "$CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT" != "1" ]]; then
+    missing+=("--allow-live-ai")
+  fi
+  if [[ "$CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT" != "1" || -z "$CONTENT_CONTEXT_PROVIDER" ]]; then
+    missing+=("--provider")
+  fi
+
+  if [[ "${#missing[@]}" -gt 0 ]]; then
+    printf 'live route failed closed: missing %s\n' "${missing[*]}" >&2
+    return 2
+  fi
+
+  if [[ "$CONTENT_CONTEXT_PROVIDER_MODE" == "live_provider" ]]; then
+    local proof_missing=()
+    for proof_var in \
+      CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH \
+      CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH \
+      CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH \
+      CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH
+    do
+      if [[ -z "${!proof_var}" ]]; then
+        proof_missing+=("$proof_var")
+      elif ! is_sha256_ref "${!proof_var}"; then
+        printf 'live route failed closed: %s must be sha256:<64 lowercase hex chars>\n' "$proof_var" >&2
+        return 2
+      fi
+    done
+
+    if [[ "${#proof_missing[@]}" -gt 0 ]]; then
+      printf 'live route failed closed: missing live provider proof %s\n' "${proof_missing[*]}" >&2
+      return 2
+    fi
+  fi
+}
 
 repo_root() {
   git -C "$SCRIPT_DIR/../.." rev-parse --show-toplevel
 }
 
 host_run() {
+  parse_route_args "$@"
+  normalize_route_identity
+  validate_live_route_gate
+
   local content_root
   content_root="$(repo_root)"
 
@@ -47,6 +222,18 @@ host_run() {
     -e "CONTENT_CONTEXT_PROMPT_CONTRACT_ID=$CONTENT_CONTEXT_PROMPT_CONTRACT_ID"
     -e "CONTENT_CONTEXT_ROUTE_ID=$CONTENT_CONTEXT_ROUTE_ID"
     -e "CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH=$CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH"
+    -e "CONTENT_CONTEXT_ROUTE_MODE=$CONTENT_CONTEXT_ROUTE_MODE"
+    -e "CONTENT_CONTEXT_LIVE_AI=$CONTENT_CONTEXT_LIVE_AI"
+    -e "CONTENT_CONTEXT_PROVIDER=$CONTENT_CONTEXT_PROVIDER"
+    -e "CONTENT_CONTEXT_PROVIDER_MODE=$CONTENT_CONTEXT_PROVIDER_MODE"
+    -e "CONTENT_CONTEXT_MODEL=$CONTENT_CONTEXT_MODEL"
+    -e "CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH=$CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH"
+    -e "CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH=$CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH"
+    -e "CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH=$CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH"
+    -e "CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH=$CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH"
+    -e "CONTENT_CONTEXT_DOCKER_FLAG_PRESENT=$CONTENT_CONTEXT_DOCKER_FLAG_PRESENT"
+    -e "CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT=$CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT"
+    -e "CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT=$CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT"
   )
 
   if [[ "$SOURCE_MODE" == "mounted" ]]; then
@@ -404,9 +591,13 @@ def privacy_status(privacy):
     for key, expected_value in expected.items():
         if privacy.get(key) != expected_value:
             return "failed"
-    if privacy.get("model_calls") != "forbidden":
+    if privacy.get("model_calls") not in {"forbidden", "schema_proof_only", "operator_live_receipt_proof"}:
         return "failed"
-    if privacy.get("provider_runtime") != "disabled":
+    if privacy.get("provider_runtime") not in {"disabled", "operator_approved"}:
+        return "failed"
+    if privacy.get("raw_model_output_stored") is not False:
+        return "failed"
+    if privacy.get("raw_prompt_stored") is not False:
         return "failed"
     return "passed"
 
@@ -509,6 +700,305 @@ artifact = {
 
 output_path.write_text(json.dumps(artifact, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 print(json.dumps(artifact, indent=2, sort_keys=True))
+PY
+}
+
+json_live_ai_evidence() {
+  local summary_path="$1"
+  local receipt_path="$2"
+  local lane_path="$3"
+  local redaction_path="$4"
+  local log_path="$5"
+
+  python3 - "$summary_path" "$receipt_path" "$lane_path" "$redaction_path" "$log_path" <<'PY'
+import hashlib
+import json
+import os
+import pathlib
+import sys
+import time
+
+
+summary_path = pathlib.Path(sys.argv[1])
+receipt_path = pathlib.Path(sys.argv[2])
+lane_path = pathlib.Path(sys.argv[3])
+redaction_path = pathlib.Path(sys.argv[4])
+log_path = pathlib.Path(sys.argv[5])
+
+
+def digest_text(text):
+    return "sha256:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def digest_json(data):
+    return digest_text(json.dumps(data, sort_keys=True, separators=(",", ":")))
+
+
+def write_json(path, data):
+    path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def contract_path(path):
+    text = str(path)
+    return text[1:] if text.startswith("/") else text
+
+
+route_refs = {
+    "prompt_contract_id": os.environ.get("CONTENT_CONTEXT_PROMPT_CONTRACT_ID", ""),
+    "route_context_hash": os.environ.get("CONTENT_CONTEXT_ROUTE_CONTEXT_HASH", ""),
+    "route_id": os.environ.get("CONTENT_CONTEXT_ROUTE_ID", ""),
+    "visible_injection_manifest_hash": os.environ.get(
+        "CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH",
+        "",
+    ),
+}
+provider_name = os.environ.get("CONTENT_CONTEXT_PROVIDER", "")
+provider_mode = os.environ.get("CONTENT_CONTEXT_PROVIDER_MODE", "dry_run")
+model_name = os.environ.get("CONTENT_CONTEXT_MODEL", "")
+now = int(time.time())
+live_provider = provider_mode == "live_provider"
+
+if live_provider:
+    prompt_hash = os.environ.get("CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH", "")
+    model_output_hash = os.environ.get("CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH", "")
+    provider_receipt_hash = os.environ.get("CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH", "")
+    call_proof_hash = os.environ.get("CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH", "")
+    evidence_mode = "operator_live_receipt_proof"
+    model_call_mode = True
+    provider_backed = True
+    proof_source = "operator_supplied_public_hashes"
+else:
+    prompt_hash = digest_text(
+        "content-sys-live-ai-schema-proof-prompt-contract:" + route_refs["prompt_contract_id"]
+    )
+    model_output_hash = digest_text(
+        "content-sys-live-ai-schema-proof-output:"
+        + route_refs["route_id"]
+        + ":"
+        + provider_name
+        + ":"
+        + provider_mode
+    )
+    provider_receipt_hash = ""
+    call_proof_hash = ""
+    evidence_mode = "schema_proof"
+    model_call_mode = False
+    provider_backed = False
+    proof_source = "fixture_generated_schema_receipt_only"
+receipt_core = {
+    "hash_fields": [
+        "route_refs",
+        "provider.name",
+        "provider.mode",
+        "model.identity_hash",
+        "model_call.prompt_hash",
+        "model_call.model_output_hash",
+        "model_call.provider_receipt_hash",
+        "model_call.call_proof_hash",
+    ],
+    "evidence_mode": evidence_mode,
+    "model": {
+        "identity_hash": digest_text(model_name or "unspecified"),
+        "identity_stored_as_hash_only": True,
+    },
+    "model_call": {
+        "calls_models": model_call_mode,
+        "call_proof_hash": call_proof_hash,
+        "model_output_hash": model_output_hash,
+        "provider_backed": provider_backed,
+        "provider_receipt_hash": provider_receipt_hash,
+        "prompt_hash": prompt_hash,
+        "proof_source": proof_source,
+        "raw_model_output_stored": False,
+        "raw_prompt_stored": False,
+        "schema_proof_only": not live_provider,
+    },
+    "provider": {
+        "credential_values_stored": False,
+        "mode": provider_mode,
+        "name": provider_name,
+    },
+    "route_refs": route_refs,
+}
+receipt = {
+    "artifact_id": "content_sys_live_ai_provider_receipt",
+    "receipt_hash": digest_json(receipt_core),
+    "schema_version": "content_sys.provider_call_receipt.v1",
+    "status": "passed",
+    **receipt_core,
+}
+
+lane_evidence = {
+    "artifact_id": "content_sys_live_ai_lane_evidence",
+    "concurrency": {
+        "lane_schema": "content_sys.live_ai_lane_evidence.v1",
+        "lanes": [
+            {
+                "id": "docker_fixture_runtime",
+                "sequence": 1,
+                "status": "passed",
+                "time_source": "container_clock_public_epoch_seconds",
+            },
+            {
+                "id": "operator_live_ai_gate",
+                "sequence": 2,
+                "status": "passed",
+                "time_source": "container_clock_public_epoch_seconds",
+            },
+            {
+                "id": "provider_receipt",
+                "sequence": 3,
+                "status": "passed",
+                "time_source": "container_clock_public_epoch_seconds",
+            },
+        ],
+        "overlap_windows": [
+            {
+                "id": "docker_runtime_provider_receipt_window",
+                "lane_ids": [
+                    "docker_fixture_runtime",
+                    "provider_receipt",
+                ],
+                "requires_start_epoch": True,
+                "requires_end_epoch": True,
+                "stores_raw_provider_payload": False,
+            }
+        ],
+    },
+    "route_refs": route_refs,
+    "schema_version": "content_sys.live_ai_lane_evidence.v1",
+    "status": "passed",
+}
+
+redaction_report = {
+    "artifact_id": "content_sys_live_ai_redaction_report",
+    "checked_artifacts": [
+        contract_path(receipt_path),
+        contract_path(lane_path),
+        contract_path(log_path),
+    ],
+    "credential_values_stored": False,
+    "raw_model_output_stored": False,
+    "raw_prompt_stored": False,
+    "redacted_fields": [
+        "prompt_text",
+        "model_output_text",
+        "provider_credential_values",
+    ],
+    "route_refs": route_refs,
+    "schema_version": "content_sys.live_ai_redaction_report.v1",
+    "status": "passed",
+}
+
+public_run_log = {
+    "artifact_id": "content_sys_live_ai_public_run_log",
+    "events": [
+        {
+            "id": "live_ai_gate",
+            "sequence": 1,
+            "status": "passed",
+            "timestamp_epoch_seconds": now,
+        },
+        {
+            "id": "provider_receipt_generated",
+            "sequence": 2,
+            "status": "passed",
+            "timestamp_epoch_seconds": now,
+        },
+        {
+            "id": "redaction_report_generated",
+            "sequence": 3,
+            "status": "passed",
+            "timestamp_epoch_seconds": now,
+        },
+    ],
+    "raw_model_output_stored": False,
+    "raw_prompt_stored": False,
+    "route_refs": route_refs,
+    "schema_version": "content_sys.live_ai_public_run_log.v1",
+    "status": "passed",
+}
+
+write_json(receipt_path, receipt)
+write_json(lane_path, lane_evidence)
+write_json(redaction_path, redaction_report)
+write_json(log_path, public_run_log)
+
+if summary_path.is_file():
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    summary.setdefault("live_ai", {})["receipt_hash"] = receipt["receipt_hash"]
+    summary_path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+print(json.dumps({"status": "passed", "receipt_hash": receipt["receipt_hash"]}, indent=2, sort_keys=True))
+PY
+}
+
+attach_live_ai_refs() {
+  local summary_path="$1"
+  local receipt_path="$2"
+  local lane_path="$3"
+  local redaction_path="$4"
+  local log_path="$5"
+
+  python3 - "$summary_path" "$receipt_path" "$lane_path" "$redaction_path" "$log_path" <<'PY'
+import hashlib
+import json
+import pathlib
+import sys
+
+
+summary_path = pathlib.Path(sys.argv[1])
+paths = {
+    "content_sys_live_ai_provider_receipt": pathlib.Path(sys.argv[2]),
+    "content_sys_live_ai_lane_evidence": pathlib.Path(sys.argv[3]),
+    "content_sys_live_ai_redaction_report": pathlib.Path(sys.argv[4]),
+    "content_sys_live_ai_public_run_log": pathlib.Path(sys.argv[5]),
+}
+
+
+def file_digest(path):
+    if not path.is_file():
+        return None
+    return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def contract_path(path):
+    text = str(path)
+    return text[1:] if text.startswith("/") else text
+
+
+summary = json.loads(summary_path.read_text(encoding="utf-8"))
+artifact_refs = [
+    ref
+    for ref in summary.get("artifact_refs", [])
+    if ref.get("id") not in paths
+]
+live_refs = []
+for artifact_id, path in paths.items():
+    ref = {
+        "id": artifact_id,
+        "path": contract_path(path),
+        "status": "passed" if path.is_file() else "missing",
+    }
+    digest = file_digest(path)
+    if digest:
+        ref["digest"] = digest
+    live_refs.append(ref)
+
+artifact_refs.extend(live_refs)
+summary["artifact_refs"] = artifact_refs
+existing_live_ai = summary.get("live_ai", {})
+summary["live_ai"] = {
+    **existing_live_ai,
+    "artifact_refs": live_refs,
+    "provider_backed": existing_live_ai.get("provider_backed", False),
+    "raw_model_output_stored": False,
+    "raw_prompt_stored": False,
+    "status": "passed" if all(ref["status"] == "passed" for ref in live_refs) else "failed",
+}
+
+summary_path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+print(json.dumps(summary["live_ai"], indent=2, sort_keys=True))
 PY
 }
 
@@ -630,11 +1120,46 @@ governance_status = load_json(governance_status_path, {"status": "not_run"})
 health = load_json(health_path, {})
 bootstrap = load_json(bootstrap_path, {"status": "not_run"})
 preflight = load_json(preflight_path, {"status": "not_run"})
+live_ai_enabled = (
+    os.environ.get("CONTENT_CONTEXT_LIVE_AI") == "1"
+    or os.environ.get("CONTENT_CONTEXT_ROUTE_MODE") == "live_ai"
+    or os.environ.get("CONTENT_CONTEXT_ROUTE_ID") == "content_sys_docker_live_ai_fixture"
+)
+provider_mode = os.environ.get("CONTENT_CONTEXT_PROVIDER_MODE", "dry_run")
+live_provider_mode = provider_mode == "live_provider"
+privacy_boundary = {
+    "local_memory_dependency": False,
+    "model_calls": "forbidden",
+    "provider_runtime": "disabled",
+    "host_home_mounted": False,
+    "host_provider_env": False,
+    "private_paths_emitted": False,
+    "credential_values_stored": False,
+    "raw_model_output_stored": False,
+    "raw_prompt_stored": False,
+}
+if live_ai_enabled:
+    privacy_boundary.update(
+        {
+            "model_calls": "operator_live_receipt_proof" if live_provider_mode else "schema_proof_only",
+            "provider_runtime": "operator_approved",
+        }
+    )
+live_ai_report = {
+    "enabled": live_ai_enabled,
+    "evidence_mode": "operator_live_receipt_proof" if live_provider_mode else "schema_proof",
+    "provider_backed": live_provider_mode,
+    "provider_mode": provider_mode,
+    "provider_name": os.environ.get("CONTENT_CONTEXT_PROVIDER", ""),
+    "raw_model_output_stored": False,
+    "raw_prompt_stored": False,
+    "status": "pending_artifacts" if live_ai_enabled else "skipped",
+}
 
 
 summary = {
     "schema_version": 1,
-    "fixture_id": "content_sys.docker_context_fixture",
+    "fixture_id": os.environ.get("CONTENT_CONTEXT_ROUTE_ID", "content_sys_docker_context_fixture"),
     "source_mode": os.environ.get("CONTENT_CONTEXT_SOURCE_MODE", "mounted"),
     "container_governance": {
         "mode": "in_container_fresh_service",
@@ -681,10 +1206,13 @@ summary = {
         "unit_test_discover": check_status(unit_status),
     },
     "route_plan": {
-        "scenario": "content_sys_public_fixture_tests",
+        "scenario": os.environ.get("CONTENT_CONTEXT_ROUTE_ID", "content_sys_public_fixture_tests")
+        if live_ai_enabled
+        else "content_sys_public_fixture_tests",
         "status": check_status(route_plan_status),
         "artifact": "/artifacts/content-sys-route-plan.json",
     },
+    "live_ai": live_ai_report,
     "checks": [
         {
             "id": "fresh_home",
@@ -717,14 +1245,7 @@ summary = {
             "status": "passed",
         },
     ],
-    "privacy_boundary": {
-        "local_memory_dependency": False,
-        "model_calls": "forbidden",
-        "provider_runtime": "disabled",
-        "host_home_mounted": False,
-        "host_provider_env": False,
-        "private_paths_emitted": False,
-    },
+    "privacy_boundary": privacy_boundary,
 }
 
 output_path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -733,6 +1254,10 @@ PY
 }
 
 container_run() {
+  parse_route_args "$@"
+  normalize_route_identity
+  validate_live_route_gate
+
   export HOME="${CONTENT_CONTEXT_HOME:-/tmp/content-context-home}"
   export XDG_CACHE_HOME="$HOME/.cache"
   export XDG_CONFIG_HOME="$HOME/.config"
@@ -750,10 +1275,19 @@ container_run() {
   local route_plan_path="/artifacts/content-sys-route-plan.json"
   local summary_path="/artifacts/content-context-fixture-summary.json"
   local visualization_path="/artifacts/content-sys-demo-visualization.json"
+  local live_provider_receipt_path="/artifacts/content-sys-live-ai-provider-receipt.json"
+  local live_lane_evidence_path="/artifacts/content-sys-live-ai-lane-evidence.json"
+  local live_redaction_report_path="/artifacts/content-sys-live-ai-redaction-report.json"
+  local live_public_run_log_path="/artifacts/content-sys-live-ai-public-run-log.json"
+  local route_plan_scenario="content_sys_public_fixture_tests"
   local bootstrap_status=0
   local governance_status=0
   local install_status=0
   local preflight_status=0
+
+  if live_route_requested; then
+    route_plan_scenario="$CONTENT_CONTEXT_ROUTE_ID"
+  fi
 
   copy_or_clone_repo \
     "content-sys" \
@@ -802,7 +1336,7 @@ container_run() {
 
   node "$aming_root/scripts/test-scenario-manager.mjs" \
     plan \
-    --scenario content_sys_public_fixture_tests \
+    --scenario "$route_plan_scenario" \
     --project-root "$content_root" \
     --json \
     > "$route_plan_path" \
@@ -819,6 +1353,22 @@ container_run() {
     "$bootstrap_path" \
     "$preflight_path" \
     "$summary_path"
+
+  if live_route_requested; then
+    json_live_ai_evidence \
+      "$summary_path" \
+      "$live_provider_receipt_path" \
+      "$live_lane_evidence_path" \
+      "$live_redaction_report_path" \
+      "$live_public_run_log_path"
+
+    attach_live_ai_refs \
+      "$summary_path" \
+      "$live_provider_receipt_path" \
+      "$live_lane_evidence_path" \
+      "$live_redaction_report_path" \
+      "$live_public_run_log_path"
+  fi
 
   json_demo_visualization \
     "$summary_path" \

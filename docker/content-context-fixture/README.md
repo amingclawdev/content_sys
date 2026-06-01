@@ -10,6 +10,8 @@ Default local development mode copies the current worktree into the container so
 bash docker/content-context-fixture/run.sh
 ```
 
+The default route is deterministic and no-model. It keeps `live_ai` disabled, forbids model calls, does not pass host provider credentials, and emits `provider_runtime=disabled` in the privacy boundary.
+
 ## Public Replay From Main
 
 ```sh
@@ -26,3 +28,37 @@ The fixture does not call models, does not use provider runtimes, does not pass 
 The primary artifact is `/artifacts/content-context-fixture-summary.json`. It reports `container_governance`, `governed_project`, `self_graph_required=false`, `privacy_boundary`, `tests`, `route_plan`, `bootstrap`, and `preflight` statuses.
 
 After the summary is generated, the container emits `/artifacts/content-sys-demo-visualization.json` as a normalized display contract for frontend and demo tests. It contains stable status-card ids, ordered timeline events, container-relative artifact references, SHA-256 digests when available, the public route context hash and prompt contract id, the privacy boundary, and panel ids for rendering outside Docker. The summary is then updated with the visualization artifact path, status, and digest.
+
+## Operator-Approved Live AI Route
+
+The separate route `content_sys_docker_live_ai_fixture` is for live AI demo evidence. It fails closed unless all operator gates are explicit:
+
+```sh
+bash docker/content-context-fixture/run.sh \
+  --allow-docker \
+  --allow-live-ai \
+  --provider fake-provider \
+  --provider-mode dry_run
+```
+
+Normal tests use the `fake-provider` dry-run path. That path proves the route contract, receipt schema, redaction report, and lane evidence without calling a real provider. Receipts from `dry_run`, `fake_provider`, and `receipt_only` are schema proof only: they must report `provider_backed=false`, `calls_models=false`, and `evidence_mode=schema_proof`.
+
+Operator-approved E2E can select the real provider contract mode by passing `--provider-mode live_provider` with the same required `--allow-docker`, `--allow-live-ai`, and `--provider` gates. This is the real provider-backed model call path, and it fails closed unless public-safe proof hashes are supplied:
+
+- `CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH`
+- `CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH`
+- `CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH`
+- `CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH`
+
+Each live proof value must be a `sha256:<64 lowercase hex chars>` reference. The fixture does not fabricate these hashes. With `live_provider`, the receipt reports `provider_backed=true`, `calls_models=true`, and `evidence_mode=operator_live_receipt_proof` only after the proof gate passes. The artifact policy remains unchanged: only hashes, route refs, provider labels, event status, and receipt metadata may be stored.
+
+The live route may receive public configuration names such as `CONTENT_CONTEXT_PROVIDER`, `CONTENT_CONTEXT_PROVIDER_MODE`, `CONTENT_CONTEXT_MODEL`, and `CONTENT_CONTEXT_PROVIDER_AUTH_ENV`. Auth-bearing values are never written to summaries, receipts, logs, or route plans. Provider labels and model names are treated as public metadata; model identity is recorded as a hash in the receipt.
+
+Expected live artifacts:
+
+- `/artifacts/content-sys-live-ai-provider-receipt.json`
+- `/artifacts/content-sys-live-ai-lane-evidence.json`
+- `/artifacts/content-sys-live-ai-redaction-report.json`
+- `/artifacts/content-sys-live-ai-public-run-log.json`
+
+The redaction policy is strict: no raw prompt text, no raw model output text, no credential values, no host paths, and no real media URLs. The provider receipt stores route refs, provider mode, model identity hash, prompt hash, model output hash, and receipt hash only. The lane evidence records Docker runtime, operator gate, provider receipt lanes, and overlap-window schema fields without storing provider payloads.

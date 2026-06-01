@@ -310,6 +310,322 @@
           "description": "Public-safe visualization evidence for demo dashboards, including status cards, timeline events, artifact references, privacy boundary, and frontend display contract."
         }
       ]
+    },
+    {
+      "id": "content_sys_docker_live_ai_fixture",
+      "title": "Content system live Docker AI fixture",
+      "description": "Operator-approved Docker route contract for provider-backed live AI evidence. The fixture fails closed unless Docker, live-AI, and provider flags are explicit, and normal tests use a fake-provider dry-run receipt path.",
+      "target_project": "content-sys",
+      "target_ref": "main",
+      "lane": "docker_live_ai",
+      "runner": "commands",
+      "lifecycle": "experimental",
+      "side_effect_class": "docker_live_ai",
+      "execution_policy": {
+        "lane": "docker_live_ai",
+        "autorun": false,
+        "requires_flags": [
+          "--allow-docker",
+          "--allow-live-ai",
+          "--provider"
+        ],
+        "fail_closed": true,
+        "live_ai": "operator_approved",
+        "model_calls": "schema_proof_or_operator_live_receipt",
+        "normal_tests_call_providers": false,
+        "provider_required": true
+      },
+      "safety": {
+        "fixture_only": false,
+        "live_ai": true,
+        "calls_models": true,
+        "requires_human_approval": true,
+        "network": "provider_endpoint_only_when_operator_supplied",
+        "docker": true,
+        "fresh_home": true,
+        "fresh_docker_runtime": true,
+        "local_memory_dependency": false,
+        "raw_model_output_storage": "forbidden",
+        "raw_prompt_storage": "forbidden",
+        "provider_credential_storage": "forbidden"
+      },
+      "route_context": {
+        "service_id": "content_sys.docker_live_ai_fixture",
+        "event_kind": "content_sys.docker_live_ai_fixture.requested",
+        "mode": "docker_live_ai",
+        "side_effect_class": "docker_live_ai",
+        "route_id": "content_sys_docker_live_ai_fixture",
+        "route_context_hash": "sha256:6f435e22a7363fb21ba3eb31e6e68e4d5da1d26cfce493f4be979bea5934aec4",
+        "prompt_contract_id": "rprompt-25170fed1ccba69e",
+        "visible_injection_manifest_hash": "sha256:b87a905d9897ef60bfea6de2a99ae2bbb8cc7e59c3854d081ccd6fc695338517"
+      },
+      "route_refs": {
+        "dispatch_route_id": "route-20260601-152fbd1098",
+        "merge_queue_id": "mq-content-sys-live-ai-demo-20260601",
+        "prompt_contract_id": "rprompt-25170fed1ccba69e",
+        "route_context_hash": "sha256:6f435e22a7363fb21ba3eb31e6e68e4d5da1d26cfce493f4be979bea5934aec4",
+        "visible_injection_manifest_hash": "sha256:b87a905d9897ef60bfea6de2a99ae2bbb8cc7e59c3854d081ccd6fc695338517"
+      },
+      "provider_execution": {
+        "schema_version": "content_sys.provider_execution.v1",
+        "provider_backed": "live_provider_only",
+        "provider_required": true,
+        "provider_modes": [
+          "dry_run",
+          "fake_provider",
+          "receipt_only",
+          "live_provider"
+        ],
+        "schema_proof_modes": [
+          "dry_run",
+          "fake_provider",
+          "receipt_only"
+        ],
+        "schema_proof_receipt_policy": {
+          "calls_models": false,
+          "evidence_mode": "schema_proof",
+          "provider_backed": false
+        },
+        "normal_tests_provider_mode": "dry_run",
+        "operator_e2e_provider_mode": "live_provider",
+        "live_provider_requires_flags": [
+          "--allow-docker",
+          "--allow-live-ai",
+          "--provider"
+        ],
+        "live_provider_requires_proof_fields": [
+          "CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH",
+          "CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH",
+          "CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH",
+          "CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH"
+        ],
+        "live_provider_receipt_policy": {
+          "calls_models": true,
+          "evidence_mode": "operator_live_receipt_proof",
+          "provider_backed": true,
+          "raw_model_output_stored": false,
+          "raw_prompt_stored": false,
+          "credential_values_stored": false
+        },
+        "live_provider_storage_policy": "hashes_and_receipts_only",
+        "receipt_schema": "content_sys.provider_call_receipt.v1",
+        "receipt_hash_fields": [
+          "route_refs",
+          "provider.name",
+          "provider.mode",
+          "model.identity_hash",
+          "model_call.prompt_hash",
+          "model_call.model_output_hash",
+          "model_call.provider_receipt_hash",
+          "model_call.call_proof_hash"
+        ],
+        "raw_storage_policy": {
+          "model_output_text": "forbidden",
+          "prompt_text": "forbidden",
+          "provider_credential_values": "forbidden"
+        },
+        "auth_boundary": {
+          "allowed_env_names": [
+            "CONTENT_CONTEXT_PROVIDER",
+            "CONTENT_CONTEXT_PROVIDER_MODE",
+            "CONTENT_CONTEXT_MODEL",
+            "CONTENT_CONTEXT_PROVIDER_AUTH_ENV",
+            "CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH",
+            "CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH",
+            "CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH",
+            "CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH"
+          ],
+          "auth_env_values_stored": false,
+          "credential_values_stored": false
+        }
+      },
+      "concurrency_evidence": {
+        "schema_version": "content_sys.live_ai_lane_evidence.v1",
+        "requires_lane_start_end": true,
+        "requires_overlap_windows": true,
+        "expected_lanes": [
+          "docker_fixture_runtime",
+          "operator_live_ai_gate",
+          "provider_receipt"
+        ],
+        "expected_overlap_windows": [
+          "docker_runtime_provider_receipt_window"
+        ],
+        "stores_raw_provider_payload": false
+      },
+      "test_flow_route": {
+        "evidence_ids": [
+          "docker_fixture_gate",
+          "live_ai_gate",
+          "provider_gate",
+          "fresh_home",
+          "container_governance",
+          "provider_model_call_receipt",
+          "provider_receipt_hash_schema",
+          "live_provider_call_proof_gate",
+          "live_ai_redaction_report",
+          "live_ai_lane_evidence",
+          "live_ai_public_run_log"
+        ]
+      },
+      "dependencies": [
+        {
+          "id": "docker_fixture",
+          "kind": "capability",
+          "command": [
+            "docker",
+            "info",
+            "--format",
+            "{{json .ServerVersion}}"
+          ],
+          "required": true,
+          "remediation": "Install Docker or run only the deterministic fixture routes."
+        },
+        {
+          "id": "operator_provider_selection",
+          "kind": "operator_flag",
+          "command": [
+            "--provider",
+            "<public-provider-label>"
+          ],
+          "required": true,
+          "remediation": "Choose an explicit provider label and pass --allow-live-ai for this route."
+        }
+      ],
+      "fixtures": [
+        {
+          "id": "content-sys-live-ai-provider-container",
+          "kind": "docker_fixture",
+          "deterministic": false,
+          "calls_models": true,
+          "provider_backed_contract": true,
+          "description": "Builds a local image, uses fresh in-container governance, and records public-safe provider receipt/hash evidence without storing raw prompt or model output."
+        }
+      ],
+      "evidence_requirements": [
+        {
+          "id": "docker_fixture_gate",
+          "kind": "route_gate",
+          "expected": "--allow-docker"
+        },
+        {
+          "id": "live_ai_gate",
+          "kind": "route_gate",
+          "expected": "--allow-live-ai"
+        },
+        {
+          "id": "provider_gate",
+          "kind": "route_gate",
+          "expected": "--provider"
+        },
+        {
+          "id": "fresh_home",
+          "kind": "container_evidence",
+          "expected": "/tmp/content-context-home"
+        },
+        {
+          "id": "container_governance",
+          "kind": "container_service_health",
+          "expected": "fresh in-container Aming Claw governance healthy"
+        },
+        {
+          "id": "provider_model_call_receipt",
+          "kind": "container_json_artifact",
+          "expected": "content_sys.provider_call_receipt.v1"
+        },
+        {
+          "id": "provider_receipt_hash_schema",
+          "kind": "hash_schema",
+          "expected": "route refs, provider label, model identity hash, prompt hash, model output hash"
+        },
+        {
+          "id": "live_provider_call_proof_gate",
+          "kind": "route_gate",
+          "expected": "live_provider requires operator-supplied receipt, prompt, model-output, and call-proof hashes"
+        },
+        {
+          "id": "live_ai_redaction_report",
+          "kind": "container_json_artifact",
+          "expected": "content_sys.live_ai_redaction_report.v1"
+        },
+        {
+          "id": "live_ai_lane_evidence",
+          "kind": "container_json_artifact",
+          "expected": "content_sys.live_ai_lane_evidence.v1"
+        },
+        {
+          "id": "live_ai_public_run_log",
+          "kind": "container_json_artifact",
+          "expected": "content_sys.live_ai_public_run_log.v1"
+        }
+      ],
+      "commands": [
+        {
+          "id": "content_context_live_ai_docker_fixture",
+          "cwd": "external_project",
+          "command": [
+            "bash",
+            "docker/content-context-fixture/run.sh",
+            "--allow-docker",
+            "--allow-live-ai",
+            "--provider",
+            "fake-provider",
+            "--provider-mode",
+            "dry_run"
+          ],
+          "env": {
+            "PYTHONUTF8": "1",
+            "CONTENT_CONTEXT_SOURCE_MODE": "mounted",
+            "CONTENT_CONTEXT_GOVERNANCE_MODE": "in_container_fresh_service",
+            "CONTENT_CONTEXT_ROUTE_ID": "content_sys_docker_live_ai_fixture",
+            "CONTENT_CONTEXT_ROUTE_CONTEXT_HASH": "sha256:6f435e22a7363fb21ba3eb31e6e68e4d5da1d26cfce493f4be979bea5934aec4",
+            "CONTENT_CONTEXT_PROMPT_CONTRACT_ID": "rprompt-25170fed1ccba69e",
+            "CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH": "sha256:b87a905d9897ef60bfea6de2a99ae2bbb8cc7e59c3854d081ccd6fc695338517",
+            "CONTENT_CONTEXT_ROUTE_MODE": "live_ai",
+            "CONTENT_CONTEXT_LIVE_AI": "1",
+            "CONTENT_CONTEXT_MODEL": "public-demo-model",
+            "CONTENT_SYS_REF": "worktree",
+            "AMING_CLAW_REF": "main"
+          },
+          "timeout_ms": 600000
+        }
+      ],
+      "artifacts": [
+        {
+          "id": "content_context_fixture_summary",
+          "kind": "container_json_summary",
+          "path": "/artifacts/content-context-fixture-summary.json",
+          "description": "Public-safe summary emitted by the Docker fixture, including live_ai status and privacy boundary fields."
+        },
+        {
+          "id": "live_ai_provider_receipt",
+          "kind": "provider_call_receipt_json",
+          "path": "/artifacts/content-sys-live-ai-provider-receipt.json",
+          "schema_version": "content_sys.provider_call_receipt.v1",
+          "description": "Public-safe provider receipt with route refs and hashes only; raw prompt and model output storage are forbidden."
+        },
+        {
+          "id": "live_ai_lane_evidence",
+          "kind": "lane_evidence_json",
+          "path": "/artifacts/content-sys-live-ai-lane-evidence.json",
+          "schema_version": "content_sys.live_ai_lane_evidence.v1",
+          "description": "Public-safe lane and overlap-window evidence for operator gate, Docker runtime, and provider receipt lanes."
+        },
+        {
+          "id": "live_ai_redaction_report",
+          "kind": "redaction_report_json",
+          "path": "/artifacts/content-sys-live-ai-redaction-report.json",
+          "schema_version": "content_sys.live_ai_redaction_report.v1",
+          "description": "Public-safe redaction report proving prompt text, model output text, and credential values were not stored."
+        },
+        {
+          "id": "live_ai_public_run_log",
+          "kind": "public_run_log_json",
+          "path": "/artifacts/content-sys-live-ai-public-run-log.json",
+          "schema_version": "content_sys.live_ai_public_run_log.v1",
+          "description": "Public-safe route log containing only event ids, statuses, public route refs, and timestamps."
+        }
+      ]
     }
   ]
 }

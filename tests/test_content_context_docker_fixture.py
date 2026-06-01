@@ -1,5 +1,6 @@
 from pathlib import Path
 import re
+import subprocess
 import unittest
 
 
@@ -10,6 +11,14 @@ RUN_SH = FIXTURE_DIR / "run.sh"
 README = FIXTURE_DIR / "README.md"
 DEMO_VISUALIZATION_PATH = "/artifacts/content-sys-demo-visualization.json"
 DEMO_VISUALIZATION_SCHEMA = "content_sys.demo_visualization_evidence.v1"
+LIVE_PROVIDER_RECEIPT_PATH = "/artifacts/content-sys-live-ai-provider-receipt.json"
+LIVE_LANE_EVIDENCE_PATH = "/artifacts/content-sys-live-ai-lane-evidence.json"
+LIVE_REDACTION_REPORT_PATH = "/artifacts/content-sys-live-ai-redaction-report.json"
+LIVE_PUBLIC_RUN_LOG_PATH = "/artifacts/content-sys-live-ai-public-run-log.json"
+LIVE_RECEIPT_SCHEMA = "content_sys.provider_call_receipt.v1"
+LIVE_LANE_SCHEMA = "content_sys.live_ai_lane_evidence.v1"
+LIVE_REDACTION_SCHEMA = "content_sys.live_ai_redaction_report.v1"
+LIVE_LOG_SCHEMA = "content_sys.live_ai_public_run_log.v1"
 
 
 class ContentContextDockerFixtureTests(unittest.TestCase):
@@ -59,6 +68,91 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
         self.assertIn('/api/graph-governance/{project}/status', text)
         self.assertIn('/api/wf/{project}/preflight-check', text)
         self.assertIn('record_status "$preflight_path" "not_run" "bootstrap failed"', text)
+
+    def test_live_route_gate_fails_closed_without_explicit_flags(self):
+        text = RUN_SH.read_text(encoding="utf-8")
+
+        self.assertIn("validate_live_route_gate", text)
+        self.assertIn("live_route_requested", text)
+        self.assertIn("CONTENT_CONTEXT_DOCKER_FLAG_PRESENT", text)
+        self.assertIn("CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT", text)
+        self.assertIn("CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT", text)
+        self.assertIn("--allow-docker", text)
+        self.assertIn("--allow-live-ai", text)
+        self.assertIn("--provider", text)
+        self.assertIn("live route failed closed", text)
+        self.assertIn("unsupported provider mode", text)
+        self.assertIn("dry_run|fake_provider|receipt_only|live_provider", text)
+        self.assertIn("CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH", text)
+        self.assertIn("CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH", text)
+        self.assertIn("CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH", text)
+        self.assertIn("CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH", text)
+        self.assertIn("must be sha256:<64 lowercase hex chars>", text)
+
+    def test_live_provider_mode_fails_closed_without_operator_proof_hashes(self):
+        result = subprocess.run(
+            [
+                "bash",
+                str(RUN_SH),
+                "--allow-docker",
+                "--allow-live-ai",
+                "--provider",
+                "fake-provider",
+                "--provider-mode",
+                "live_provider",
+            ],
+            cwd=ROOT,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("missing live provider proof", result.stderr)
+        self.assertIn("CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH", result.stderr)
+
+    def test_live_route_emits_provider_receipt_redaction_and_lane_evidence(self):
+        text = RUN_SH.read_text(encoding="utf-8")
+
+        for path in [
+            LIVE_PROVIDER_RECEIPT_PATH,
+            LIVE_LANE_EVIDENCE_PATH,
+            LIVE_REDACTION_REPORT_PATH,
+            LIVE_PUBLIC_RUN_LOG_PATH,
+        ]:
+            with self.subTest(path=path):
+                self.assertIn(path, text)
+        for schema in [
+            LIVE_RECEIPT_SCHEMA,
+            LIVE_LANE_SCHEMA,
+            LIVE_REDACTION_SCHEMA,
+            LIVE_LOG_SCHEMA,
+        ]:
+            with self.subTest(schema=schema):
+                self.assertIn(schema, text)
+        self.assertIn('"evidence_mode": evidence_mode', text)
+        self.assertIn('"calls_models": model_call_mode', text)
+        self.assertIn('"provider_backed": provider_backed', text)
+        self.assertIn('evidence_mode = "schema_proof"', text)
+        self.assertIn('model_call_mode = False', text)
+        self.assertIn('provider_backed = False', text)
+        self.assertIn('evidence_mode = "operator_live_receipt_proof"', text)
+        self.assertIn('model_call_mode = True', text)
+        self.assertIn('provider_backed = True', text)
+        self.assertIn('"proof_source": proof_source', text)
+        self.assertIn('"schema_proof_only": not live_provider', text)
+        self.assertIn('"provider_receipt_hash"', text)
+        self.assertIn('"call_proof_hash"', text)
+        self.assertIn('"receipt_hash"', text)
+        self.assertIn('"model_call.prompt_hash"', text)
+        self.assertIn('"model_call.model_output_hash"', text)
+        self.assertIn('"overlap_windows"', text)
+        self.assertIn('"raw_model_output_stored": False', text)
+        self.assertIn('"raw_prompt_stored": False', text)
+        self.assertIn('"credential_values_stored": False', text)
+        self.assertIn("json_live_ai_evidence", text)
+        self.assertIn("attach_live_ai_refs", text)
 
     def test_run_script_emits_normalized_demo_visualization_evidence_artifact(self):
         text = RUN_SH.read_text(encoding="utf-8")
@@ -119,7 +213,19 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
             "AMING_CLAW_SOURCE",
             "CONTENT_CONTEXT_FIXTURE_INSIDE",
             "CONTENT_CONTEXT_GOVERNANCE_MODE",
+            "CONTENT_CONTEXT_DOCKER_FLAG_PRESENT",
+            "CONTENT_CONTEXT_LIVE_AI",
+            "CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT",
+            "CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH",
+            "CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH",
+            "CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH",
+            "CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH",
+            "CONTENT_CONTEXT_MODEL",
             "CONTENT_CONTEXT_PROMPT_CONTRACT_ID",
+            "CONTENT_CONTEXT_PROVIDER",
+            "CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT",
+            "CONTENT_CONTEXT_PROVIDER_MODE",
+            "CONTENT_CONTEXT_ROUTE_MODE",
             "CONTENT_CONTEXT_ROUTE_CONTEXT_HASH",
             "CONTENT_CONTEXT_ROUTE_ID",
             "CONTENT_CONTEXT_SOURCE_MODE",
@@ -138,6 +244,37 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
         self.assertIn("CONTENT_CONTEXT_SOURCE_MODE=clone", text)
         self.assertIn("CONTENT_SYS_REF=main", text)
         self.assertIn("AMING_CLAW_REF=main", text)
+
+    def test_readme_documents_deterministic_and_live_ai_boundaries(self):
+        text = README.read_text(encoding="utf-8")
+
+        self.assertIn("default route is deterministic and no-model", text)
+        self.assertIn("Operator-Approved Live AI Route", text)
+        self.assertIn("--allow-docker", text)
+        self.assertIn("--allow-live-ai", text)
+        self.assertIn("--provider fake-provider", text)
+        self.assertIn("--provider-mode live_provider", text)
+        self.assertIn("schema proof only", text)
+        self.assertIn("provider_backed=false", text)
+        self.assertIn("calls_models=false", text)
+        self.assertIn("evidence_mode=schema_proof", text)
+        self.assertIn("CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH", text)
+        self.assertIn("CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH", text)
+        self.assertIn("CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH", text)
+        self.assertIn("CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH", text)
+        self.assertIn("real provider-backed model call path", text)
+        self.assertIn("fails closed unless public-safe proof hashes are supplied", text)
+        self.assertIn("provider_backed=true", text)
+        self.assertIn("calls_models=true", text)
+        self.assertIn("evidence_mode=operator_live_receipt_proof", text)
+        self.assertIn("only hashes, route refs", text)
+        self.assertIn("auth-bearing values are never written", text.lower())
+        self.assertIn("no raw prompt text", text.lower())
+        self.assertIn("no raw model output text", text.lower())
+        self.assertIn(LIVE_PROVIDER_RECEIPT_PATH, text)
+        self.assertIn(LIVE_LANE_EVIDENCE_PATH, text)
+        self.assertIn(LIVE_REDACTION_REPORT_PATH, text)
+        self.assertIn(LIVE_PUBLIC_RUN_LOG_PATH, text)
 
 
 if __name__ == "__main__":
