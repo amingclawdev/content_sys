@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import unittest
 
 
@@ -38,6 +39,21 @@ def find_sensitive_terms(text: str):
     return sorted(term for term in sensitive_terms() if term in lowered)
 
 
+def credential_like_patterns():
+    return [
+        ("openai_key", re.compile(r"\b" + "sk" + r"-[A-Za-z0-9]{20,}\b")),
+        ("github_token", re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{20,}\b")),
+        ("slack_token", re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{20,}\b")),
+        ("aws_access_key", re.compile(r"\bA(?:KIA|SIA)[0-9A-Z]{16}\b")),
+        ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b")),
+        ("pem_key_block", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+    ]
+
+
+def find_credential_like_strings(text: str):
+    return sorted(name for name, pattern in credential_like_patterns() if pattern.search(text))
+
+
 def iter_public_text_files():
     for path in sorted(ROOT.rglob("*")):
         if not path.is_file():
@@ -63,12 +79,35 @@ class PublicSafetyTests(unittest.TestCase):
         self.assertIn("judgment" + " brain", violations)
         self.assertIn("/users" + "/" + "yingzhang", violations)
 
+    def test_synthetic_prompt_with_credentials_is_flagged(self):
+        prompt = "\n".join(
+            [
+                "Do not persist provider keys such as " + ("sk" + "-" + ("a" * 24)) + ".",
+                "Do not persist repo tokens such as " + ("ghp_" + ("b" * 24)) + ".",
+                "Do not persist cloud keys such as " + ("AKIA" + ("C" * 16)) + ".",
+            ]
+        )
+
+        violations = find_credential_like_strings(prompt)
+        self.assertIn("openai_key", violations)
+        self.assertIn("github_token", violations)
+        self.assertIn("aws_access_key", violations)
+
     def test_public_text_files_do_not_persist_private_prompt_terms(self):
         violations = []
         for path in iter_public_text_files():
             text = path.read_text(encoding="utf-8")
             for term in find_sensitive_terms(text):
                 violations.append((str(path.relative_to(ROOT)), term))
+
+        self.assertEqual([], violations)
+
+    def test_public_text_files_do_not_persist_credential_like_strings(self):
+        violations = []
+        for path in iter_public_text_files():
+            text = path.read_text(encoding="utf-8")
+            for name in find_credential_like_strings(text):
+                violations.append((str(path.relative_to(ROOT)), name))
 
         self.assertEqual([], violations)
 

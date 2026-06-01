@@ -106,7 +106,7 @@
     {
       "id": "content_sys_docker_context_fixture",
       "title": "Content system Docker context fixture",
-      "description": "Operator-approved Docker fixture that runs content-sys tests with a fresh in-container Aming Claw checkout and no local private memory dependency.",
+      "description": "Operator-approved Docker fixture that runs content-sys tests, starts fresh in-container Aming Claw governance, and bootstraps only the external content-sys checkout.",
       "target_project": "content-sys",
       "target_ref": "main",
       "lane": "docker_fixture",
@@ -136,7 +136,9 @@
         "service_id": "content_sys.docker_context_fixture",
         "event_kind": "content_sys.docker_context_fixture.requested",
         "mode": "docker_fixture",
-        "side_effect_class": "docker_fixture"
+        "side_effect_class": "docker_fixture",
+        "route_context_hash": "sha256:1e768f87eca75260e4b8516550bd66e23b541cfe138d5a28b692d83aa91fd8f3",
+        "prompt_contract_id": "content_sys.docker_context_fixture.v1"
       },
       "test_flow_route": {
         "evidence_ids": [
@@ -146,7 +148,12 @@
           "no_local_memory_dependency",
           "unit_test_discover",
           "aming_claw_route_plan",
-          "bootstrap_gate_probe"
+          "bootstrap_gate_probe",
+          "container_governance",
+          "governed_project",
+          "content_sys_bootstrap",
+          "content_sys_preflight",
+          "self_graph_not_required"
         ]
       },
       "dependencies": [
@@ -181,7 +188,7 @@
         {
           "id": "fresh_aming_claw_checkout",
           "kind": "container_evidence",
-          "expected": "aming-claw materialized under /workspace"
+          "expected": "aming-claw materialized under /opt/aming-claw"
         },
         {
           "id": "fresh_content_sys_checkout",
@@ -206,7 +213,32 @@
         {
           "id": "bootstrap_gate_probe",
           "kind": "write_gate_boundary",
-          "expected": "not_run_without_public_route_context"
+          "expected": "public route_waiver consumed for project_bootstrap"
+        },
+        {
+          "id": "container_governance",
+          "kind": "container_service_health",
+          "expected": "fresh in-container Aming Claw governance healthy"
+        },
+        {
+          "id": "governed_project",
+          "kind": "container_evidence",
+          "expected": "only content-sys registered as governed project"
+        },
+        {
+          "id": "content_sys_bootstrap",
+          "kind": "governance_bootstrap",
+          "expected": "content-sys bootstrap completed"
+        },
+        {
+          "id": "content_sys_preflight",
+          "kind": "governance_preflight",
+          "expected": "content-sys graph/preflight status recorded"
+        },
+        {
+          "id": "self_graph_not_required",
+          "kind": "governance_boundary",
+          "expected": "Aming Claw self graph is not required for this external-project fixture"
         }
       ],
       "commands": [
@@ -220,6 +252,7 @@
           "env": {
             "PYTHONUTF8": "1",
             "CONTENT_CONTEXT_SOURCE_MODE": "mounted",
+            "CONTENT_CONTEXT_GOVERNANCE_MODE": "in_container_fresh_service",
             "CONTENT_SYS_REF": "worktree",
             "AMING_CLAW_REF": "main"
           },
@@ -231,13 +264,31 @@
           "id": "content_context_fixture_summary",
           "kind": "container_json_summary",
           "path": "/artifacts/content-context-fixture-summary.json",
-          "description": "Public-safe summary emitted by the Docker fixture."
+          "description": "Public-safe summary emitted by the Docker fixture, including container_governance and governed_project status."
         },
         {
           "id": "content_sys_route_plan",
           "kind": "route_plan_json",
           "path": "/artifacts/content-sys-route-plan.json",
           "description": "Aming Claw test route plan generated inside the container."
+        },
+        {
+          "id": "content_sys_bootstrap",
+          "kind": "governance_bootstrap_json",
+          "path": "/artifacts/content-sys-bootstrap.json",
+          "description": "Public-safe bootstrap result for the governed content-sys checkout."
+        },
+        {
+          "id": "content_sys_preflight",
+          "kind": "governance_preflight_json",
+          "path": "/artifacts/content-sys-preflight.json",
+          "description": "Public-safe graph and preflight status for content-sys."
+        },
+        {
+          "id": "container_governance_health",
+          "kind": "governance_health_json",
+          "path": "/artifacts/aming-claw-health.json",
+          "description": "Health response from the fresh in-container governance service."
         }
       ]
     }

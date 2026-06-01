@@ -6,6 +6,7 @@ RUN apt-get update \
         ca-certificates \
         git \
         nodejs \
+        procps \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /fixture

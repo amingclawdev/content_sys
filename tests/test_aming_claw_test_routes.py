@@ -65,6 +65,28 @@ class AmingClawTestRouteTests(unittest.TestCase):
         self.assertEqual(route["dependencies"][0]["id"], "docker_fixture")
         self.assertEqual(route["dependencies"][0]["kind"], "capability")
 
+    def test_docker_context_fixture_declares_container_governance_boundary(self):
+        route = routes_by_id()["content_sys_docker_context_fixture"]
+        evidence_ids = set(route["test_flow_route"]["evidence_ids"])
+        artifacts = {artifact["id"]: artifact for artifact in route["artifacts"]}
+
+        self.assertEqual(route["route_context"]["mode"], "docker_fixture")
+        self.assertIn("container_governance", evidence_ids)
+        self.assertIn("governed_project", evidence_ids)
+        self.assertIn("self_graph_not_required", evidence_ids)
+        self.assertEqual(
+            artifacts["content_context_fixture_summary"]["kind"],
+            "container_json_summary",
+        )
+        self.assertIn(
+            "container_governance",
+            artifacts["content_context_fixture_summary"]["description"],
+        )
+        self.assertIn(
+            "governed_project",
+            artifacts["content_context_fixture_summary"]["description"],
+        )
+
     def test_docker_context_fixture_uses_main_ref_controls(self):
         route = routes_by_id()["content_sys_docker_context_fixture"]
         [command] = route["commands"]
@@ -74,6 +96,11 @@ class AmingClawTestRouteTests(unittest.TestCase):
             ["bash", "docker/content-context-fixture/run.sh"],
         )
         self.assertEqual(command["env"]["CONTENT_CONTEXT_SOURCE_MODE"], "mounted")
+        self.assertIn("CONTENT_CONTEXT_GOVERNANCE_MODE", command["env"])
+        self.assertEqual(
+            command["env"]["CONTENT_CONTEXT_GOVERNANCE_MODE"],
+            "in_container_fresh_service",
+        )
         self.assertEqual(command["env"]["CONTENT_SYS_REF"], "worktree")
         self.assertEqual(command["env"]["AMING_CLAW_REF"], "main")
         self.assertIn("bootstrap_gate_probe", route["test_flow_route"]["evidence_ids"])

@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import unittest
 
 
@@ -28,6 +29,12 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
         text = RUN_SH.read_text(encoding="utf-8")
 
         self.assertIn("CONTENT_CONTEXT_FIXTURE_INSIDE", text)
+        self.assertIn("CONTENT_CONTEXT_GOVERNANCE_MODE", text)
+        self.assertIn("in_container_fresh_service", text)
+        self.assertIn("CONTENT_CONTEXT_ROUTE_CONTEXT_HASH", text)
+        self.assertIn("CONTENT_CONTEXT_PROMPT_CONTRACT_ID", text)
+        self.assertIn("export CONTENT_CONTEXT_ROUTE_CONTEXT_HASH", text)
+        self.assertIn("export CONTENT_CONTEXT_PROMPT_CONTRACT_ID", text)
         self.assertIn("CONTENT_CONTEXT_SOURCE_MODE:-mounted", text)
         self.assertIn("CONTENT_SYS_REF:-worktree", text)
         self.assertIn("AMING_CLAW_REF:-main", text)
@@ -36,12 +43,53 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
         self.assertIn("test-scenario-manager.mjs", text)
         self.assertIn("content_sys_public_fixture_tests", text)
 
+    def test_report_schema_declares_container_governance_boundary(self):
+        text = RUN_SH.read_text(encoding="utf-8")
+
+        self.assertIn('"container_governance"', text)
+        self.assertIn('"mode": "in_container_fresh_service"', text)
+        self.assertIn('"governs": "external_content_sys_only"', text)
+        self.assertIn('"governed_project"', text)
+        self.assertIn('"project_id": "content-sys"', text)
+        self.assertIn('"root": str(content_root)', text)
+        self.assertIn('"self_graph_required": False', text)
+        self.assertIn('"local_memory_dependency": False', text)
+        self.assertIn('/api/graph-governance/{project}/status', text)
+        self.assertIn('/api/wf/{project}/preflight-check', text)
+        self.assertIn('record_status "$preflight_path" "not_run" "bootstrap failed"', text)
+
+    def test_no_aming_claw_self_graph_is_required_for_fixture(self):
+        text = RUN_SH.read_text(encoding="utf-8")
+
+        self.assertIn('"self_graph_required": False', text)
+        self.assertNotIn("--project-root \"$aming_root\"", text)
+        self.assertNotIn("--project-id aming-claw", text)
+        self.assertNotIn("--project-id=aming-claw", text)
+
     def test_run_script_does_not_pass_host_environment_wholesale(self):
         text = RUN_SH.read_text(encoding="utf-8")
 
         self.assertIn("docker_args=(", text)
         self.assertIn("-e \"CONTENT_CONTEXT_FIXTURE_INSIDE=1\"", text)
         self.assertNotIn("--env-file", text)
+        self.assertNotIn("-e \"HOME=", text)
+        self.assertNotIn("-e HOME", text)
+        self.assertNotIn("-e \"PATH=", text)
+        self.assertNotIn("-e PATH", text)
+
+        allowed_env = {
+            "AMING_CLAW_REF",
+            "AMING_CLAW_REPO",
+            "AMING_CLAW_SOURCE",
+            "CONTENT_CONTEXT_FIXTURE_INSIDE",
+            "CONTENT_CONTEXT_GOVERNANCE_MODE",
+            "CONTENT_CONTEXT_SOURCE_MODE",
+            "CONTENT_SYS_REF",
+            "CONTENT_SYS_REPO",
+            "CONTENT_SYS_SOURCE",
+        }
+        passed_env = set(re.findall(r'-e "([A-Z0-9_]+)(?:=|")', text))
+        self.assertLessEqual(passed_env, allowed_env)
 
     def test_readme_documents_main_replay_mode(self):
         text = README.read_text(encoding="utf-8")
