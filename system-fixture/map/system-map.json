@@ -12,7 +12,11 @@
     "expert_profile",
     "memory_event",
     "evidence_gate",
-    "governance_backlog"
+    "governance_backlog",
+    "content_request",
+    "asset_manifest",
+    "brief_revision",
+    "render_artifact"
   ],
   "edge_types": [
     "owns",
@@ -63,6 +67,14 @@
       "id": "evidence",
       "files": ["evidence/evidence-policy.json"],
       "responsibility": "Define verification and merge evidence requirements."
+    },
+    {
+      "id": "video_request_workflow",
+      "files": [
+        "../content-system/video-request-workflow.json",
+        "../content-system/video-request-page.html"
+      ],
+      "responsibility": "Define the ordinary user video request queue, folder import model, asset inbox, brief revisions, preview approval, and render states."
     }
   ],
   "dependency_rules": [
@@ -89,6 +101,18 @@
       "to": "evidence",
       "relationship": "blocks_until",
       "why": "Backlog close requires implementation, verification, and close-ready evidence."
+    },
+    {
+      "from": "video_request_workflow",
+      "to": "experts",
+      "relationship": "routes_to",
+      "why": "Video requests route to product, video workflow, governance, and QA experts before production planning."
+    },
+    {
+      "from": "video_request_workflow",
+      "to": "evidence",
+      "relationship": "depends_on",
+      "why": "Video request states advance only when asset, brief, preview, render, and review evidence is present."
     }
   ],
   "reconcile_hooks": {

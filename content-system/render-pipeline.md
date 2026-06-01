@@ -6,6 +6,10 @@
    - Resolve route context.
    - Confirm selected expert lanes.
    - Freeze target files and acceptance criteria.
+   - Create or import a video request through
+     `content-system/video-request-workflow.json`.
+   - Version requirement edits as brief revisions instead of replacing the
+     original request.
 
 2. Capture
    - Record dashboard or browser states with Playwright when available.
@@ -40,6 +44,8 @@
 ## Expected Artifacts
 
 - `content-system/demo-brief.md`
+- `content-system/video-request-workflow.json`
+- `content-system/video-request-page.html`
 - `content-system/storyboard.md`
 - `content-system/shot-list.md`
 - `content-system/render-pipeline.md`

@@ -11,6 +11,19 @@
   },
   "protocols": [
     {
+      "name": "content-sys.capabilities.status.v1",
+      "description": "Return the public-safe capability status descriptor for external read-only polling.",
+      "handler": "capability_status",
+      "metadata": {
+        "side_effect": "read",
+        "privacy_level": "public_summary",
+        "public_safe_output": true,
+        "allowed_callers": ["observer", "worker", "qa", "external_poller"],
+        "write_gate_owner": "content-sys.route_context_contract",
+        "external_poller_write_gate_owner": false
+      }
+    },
+    {
       "name": "content-sys.runtime.status.v1",
       "description": "Report loaded/current runtime hashes and restart guidance.",
       "handler": "runtime_status",
@@ -79,6 +92,28 @@
     {
       "name": "content-sys.content.render.pipeline.v1",
       "description": "Return the reproducible capture, narration, caption, assembly, and QA pipeline for video demo production.",
+      "handler": "static_packet",
+      "metadata": {
+        "side_effect": "read",
+        "privacy_level": "public_summary",
+        "public_safe_output": true,
+        "allowed_callers": ["observer", "worker", "qa"]
+      }
+    },
+    {
+      "name": "content-sys.video.request.workflow.v1",
+      "description": "Return the public video request workflow: simple page intake, folder import, asset inbox, brief revisions, production states, and content request queue semantics.",
+      "handler": "static_packet",
+      "metadata": {
+        "side_effect": "read",
+        "privacy_level": "public_summary",
+        "public_safe_output": true,
+        "allowed_callers": ["observer", "expert", "worker", "qa"]
+      }
+    },
+    {
+      "name": "content-sys.video.folder.import.v1",
+      "description": "Validate a folder-shaped video request with request.json, brief.md, assets, references, and generated output policy.",
       "handler": "static_packet",
       "metadata": {
         "side_effect": "read",

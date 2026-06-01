@@ -1,0 +1,245 @@
+{
+  "schema_version": 1,
+  "project_id": "content-sys",
+  "routes": [
+    {
+      "id": "content_sys_public_fixture_tests",
+      "title": "Content system public fixture tests",
+      "description": "Deterministic public verification route for the content-sys fixtures, route context, evidence gates, and video request workflow.",
+      "target_project": "content-sys",
+      "target_ref": "HEAD",
+      "lane": "fixture_only",
+      "runner": "commands",
+      "lifecycle": "stable",
+      "side_effect_class": "read",
+      "execution_policy": {
+        "lane": "fixture_only",
+        "autorun": true,
+        "requires_flags": [],
+        "live_ai": "disabled",
+        "model_calls": "forbidden"
+      },
+      "safety": {
+        "fixture_only": true,
+        "live_ai": false,
+        "calls_models": false,
+        "requires_human_approval": false,
+        "network": false,
+        "docker": false
+      },
+      "route_context": {
+        "service_id": "content_sys.public_fixture_tests",
+        "event_kind": "content_sys.test_route.requested",
+        "mode": "preview",
+        "side_effect_class": "read"
+      },
+      "test_flow_route": {
+        "evidence_ids": [
+          "unit_test_discover",
+          "public_safety_scan",
+          "aming_claw_route_manifest_discovery"
+        ]
+      },
+      "dependencies": [
+        {
+          "id": "python3",
+          "kind": "command",
+          "command": "python3",
+          "required": true,
+          "remediation": "Install Python 3 or run this route in an environment where python3 is available."
+        }
+      ],
+      "fixtures": [
+        {
+          "id": "content-sys-public-system-fixture",
+          "kind": "json_fixture",
+          "deterministic": true,
+          "calls_models": false,
+          "description": "Uses source-controlled public system-fixture and content-system files."
+        }
+      ],
+      "evidence_requirements": [
+        {
+          "id": "unit_test_discover",
+          "kind": "command_summary",
+          "expected": "passed"
+        },
+        {
+          "id": "public_safety_scan",
+          "kind": "unit_test",
+          "field": "tests.test_public_safety.PublicSafetyTests.test_public_text_files_do_not_persist_private_prompt_terms",
+          "expected": "passed"
+        },
+        {
+          "id": "aming_claw_route_manifest_discovery",
+          "kind": "route_registration",
+          "expected": "external_project_manifest"
+        }
+      ],
+      "commands": [
+        {
+          "id": "unit_test_discover",
+          "cwd": "external_project",
+          "command": [
+            "python3",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "env": {
+            "PYTHONUTF8": "1"
+          },
+          "timeout_ms": 120000
+        }
+      ],
+      "artifacts": [
+        {
+          "id": "content_sys_public_fixture_tests_report",
+          "kind": "unittest_report",
+          "path": "tests",
+          "description": "Unittest discovery covers fixture contracts, route context gates, public safety, and video request workflow."
+        }
+      ]
+    },
+    {
+      "id": "content_sys_docker_context_fixture",
+      "title": "Content system Docker context fixture",
+      "description": "Operator-approved Docker fixture that runs content-sys tests with a fresh in-container Aming Claw checkout and no local private memory dependency.",
+      "target_project": "content-sys",
+      "target_ref": "main",
+      "lane": "docker_fixture",
+      "runner": "commands",
+      "lifecycle": "experimental",
+      "side_effect_class": "docker_fixture",
+      "execution_policy": {
+        "lane": "docker_fixture",
+        "autorun": false,
+        "requires_flags": [
+          "--allow-docker"
+        ],
+        "live_ai": "disabled",
+        "model_calls": "forbidden"
+      },
+      "safety": {
+        "fixture_only": false,
+        "live_ai": false,
+        "calls_models": false,
+        "requires_human_approval": true,
+        "network": "optional_for_clone_mode",
+        "docker": true,
+        "fresh_home": true,
+        "local_memory_dependency": false
+      },
+      "route_context": {
+        "service_id": "content_sys.docker_context_fixture",
+        "event_kind": "content_sys.docker_context_fixture.requested",
+        "mode": "docker_fixture",
+        "side_effect_class": "docker_fixture"
+      },
+      "test_flow_route": {
+        "evidence_ids": [
+          "docker_fixture_gate",
+          "fresh_aming_claw_checkout",
+          "fresh_content_sys_checkout",
+          "no_local_memory_dependency",
+          "unit_test_discover",
+          "aming_claw_route_plan",
+          "bootstrap_gate_probe"
+        ]
+      },
+      "dependencies": [
+        {
+          "id": "docker_fixture",
+          "kind": "capability",
+          "command": [
+            "docker",
+            "info",
+            "--format",
+            "{{json .ServerVersion}}"
+          ],
+          "required": true,
+          "remediation": "Install Docker or run only the fixture-only route."
+        }
+      ],
+      "fixtures": [
+        {
+          "id": "content-sys-public-user-container",
+          "kind": "docker_fixture",
+          "deterministic": true,
+          "calls_models": false,
+          "description": "Builds a local image and runs deterministic checks inside a fresh container."
+        }
+      ],
+      "evidence_requirements": [
+        {
+          "id": "docker_fixture_gate",
+          "kind": "route_gate",
+          "expected": "--allow-docker"
+        },
+        {
+          "id": "fresh_aming_claw_checkout",
+          "kind": "container_evidence",
+          "expected": "aming-claw materialized under /workspace"
+        },
+        {
+          "id": "fresh_content_sys_checkout",
+          "kind": "container_evidence",
+          "expected": "content-sys materialized under /workspace"
+        },
+        {
+          "id": "no_local_memory_dependency",
+          "kind": "privacy_boundary",
+          "expected": "passed"
+        },
+        {
+          "id": "unit_test_discover",
+          "kind": "command_summary",
+          "expected": "passed"
+        },
+        {
+          "id": "aming_claw_route_plan",
+          "kind": "route_registration",
+          "expected": "external_project_manifest"
+        },
+        {
+          "id": "bootstrap_gate_probe",
+          "kind": "write_gate_boundary",
+          "expected": "not_run_without_public_route_context"
+        }
+      ],
+      "commands": [
+        {
+          "id": "content_context_docker_fixture",
+          "cwd": "external_project",
+          "command": [
+            "bash",
+            "docker/content-context-fixture/run.sh"
+          ],
+          "env": {
+            "PYTHONUTF8": "1",
+            "CONTENT_CONTEXT_SOURCE_MODE": "mounted",
+            "CONTENT_SYS_REF": "worktree",
+            "AMING_CLAW_REF": "main"
+          },
+          "timeout_ms": 600000
+        }
+      ],
+      "artifacts": [
+        {
+          "id": "content_context_fixture_summary",
+          "kind": "container_json_summary",
+          "path": "/artifacts/content-context-fixture-summary.json",
+          "description": "Public-safe summary emitted by the Docker fixture."
+        },
+        {
+          "id": "content_sys_route_plan",
+          "kind": "route_plan_json",
+          "path": "/artifacts/content-sys-route-plan.json",
+          "description": "Aming Claw test route plan generated inside the container."
+        }
+      ]
+    }
+  ]
+}

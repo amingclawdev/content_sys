@@ -1,0 +1,283 @@
+{
+  "schema_version": "content-sys.video_request_workflow.v1",
+  "workflow_id": "video_request_production",
+  "purpose": "Turn a user's screen recordings, audio recordings, references, and requirements into a governed video production request without exposing internal governance mechanics to ordinary users.",
+  "entrypoints": [
+    {
+      "id": "simple_page",
+      "label": "Video request page",
+      "path": "content-system/video-request-page.html",
+      "recommended_for": ["single_video", "non_engineer_operator", "interactive_revision"],
+      "captures": ["requirements_brief", "asset_selection", "revision_note", "next_action"]
+    },
+    {
+      "id": "folder_import",
+      "label": "Folder import",
+      "path_template": "video-request/",
+      "recommended_for": ["batch_import", "cli_automation", "engineer_operator"],
+      "captures": ["request_json", "brief_markdown", "assets_manifest", "references", "generated_outputs"]
+    }
+  ],
+  "video_request": {
+    "required_fields": [
+      "title",
+      "goal",
+      "target_audience",
+      "desired_duration",
+      "distribution_channel",
+      "key_message",
+      "call_to_action"
+    ],
+    "optional_fields": [
+      "tone",
+      "language",
+      "must_use_assets",
+      "must_avoid_claims",
+      "reference_links",
+      "caption_policy",
+      "voiceover_preference"
+    ],
+    "public_export_fields": [
+      "request_id",
+      "title",
+      "status",
+      "goal_summary",
+      "asset_counts",
+      "current_brief_revision",
+      "plan_status",
+      "review_status"
+    ],
+    "public_export_excludes": [
+      "source_request_text",
+      "raw_transcripts",
+      "local_file_paths",
+      "operator_notes"
+    ]
+  },
+  "state_machine": {
+    "initial": "draft",
+    "terminal": ["published", "archived"],
+    "states": [
+      {
+        "id": "draft",
+        "label": "Draft",
+        "meaning": "A goal or rough request exists, but required brief fields or assets may be missing.",
+        "allowed_next": ["assets_ready", "brief_ready", "archived"]
+      },
+      {
+        "id": "assets_ready",
+        "label": "Assets Ready",
+        "meaning": "Required media or reference assets are present and have safe metadata.",
+        "allowed_next": ["brief_ready", "revision_requested", "archived"]
+      },
+      {
+        "id": "brief_ready",
+        "label": "Brief Ready",
+        "meaning": "The structured brief has enough information to plan the video.",
+        "allowed_next": ["plan_ready", "revision_requested", "archived"]
+      },
+      {
+        "id": "plan_ready",
+        "label": "Plan Ready",
+        "meaning": "Storyboard, scene list, narration direction, and render plan are available for review.",
+        "allowed_next": ["preview_ready", "revision_requested", "archived"]
+      },
+      {
+        "id": "preview_ready",
+        "label": "Preview Ready",
+        "meaning": "A low-cost preview or proof outline can be reviewed before final render.",
+        "allowed_next": ["approved", "revision_requested", "archived"]
+      },
+      {
+        "id": "revision_requested",
+        "label": "Revision Requested",
+        "meaning": "The user asked to change the requirement, assets, script, scene order, or output constraints.",
+        "allowed_next": ["brief_ready", "plan_ready", "preview_ready", "archived"]
+      },
+      {
+        "id": "approved",
+        "label": "Approved",
+        "meaning": "The user accepted the current brief and preview for final rendering.",
+        "allowed_next": ["rendered", "revision_requested", "archived"]
+      },
+      {
+        "id": "rendered",
+        "label": "Rendered",
+        "meaning": "Final video, captions, cover, and render manifest are produced.",
+        "allowed_next": ["published", "revision_requested", "archived"]
+      },
+      {
+        "id": "published",
+        "label": "Published",
+        "meaning": "The video has a release destination and public-safe manifest.",
+        "allowed_next": ["archived"]
+      },
+      {
+        "id": "archived",
+        "label": "Archived",
+        "meaning": "The request is closed without more production work.",
+        "allowed_next": []
+      }
+    ]
+  },
+  "asset_inbox": {
+    "asset_id_pattern": "asset-<type>-<short-hash>",
+    "supported_asset_types": [
+      {
+        "id": "screen_recording",
+        "label": "Screen recording",
+        "extensions": [".mp4", ".mov", ".webm", ".mkv"],
+        "required_metadata": ["duration_seconds", "video_codec", "dimensions", "sha256"],
+        "optional_metadata": ["scene_count", "sampled_frame_count", "transcript_ref"]
+      },
+      {
+        "id": "audio_recording",
+        "label": "Audio recording",
+        "extensions": [".wav", ".mp3", ".m4a", ".flac"],
+        "required_metadata": ["duration_seconds", "audio_codec", "sha256"],
+        "optional_metadata": ["transcript_ref", "voice_consent_ref"]
+      },
+      {
+        "id": "image_reference",
+        "label": "Image or screenshot",
+        "extensions": [".png", ".jpg", ".jpeg", ".webp"],
+        "required_metadata": ["dimensions", "sha256"],
+        "optional_metadata": ["ocr_ref", "usage_note"]
+      },
+      {
+        "id": "text_reference",
+        "label": "Text reference",
+        "extensions": [".md", ".txt", ".json"],
+        "required_metadata": ["sha256", "summary"],
+        "optional_metadata": ["source_ref", "usage_note"]
+      }
+    ],
+    "inbox_checks": [
+      "asset_type_detected",
+      "hash_recorded",
+      "generated_outputs_ignored_by_default",
+      "public_export_uses_summary_not_source_text",
+      "privacy_review_completed_before_render"
+    ]
+  },
+  "brief_revision_policy": {
+    "revision_id_pattern": "brief-rev-<three-digit-number>",
+    "source_request_is_immutable": true,
+    "current_revision_pointer_required": true,
+    "each_revision_records": [
+      "changed_fields",
+      "change_summary",
+      "reason",
+      "affected_scenes",
+      "affected_assets",
+      "rerender_scope",
+      "created_at"
+    ],
+    "rerender_scopes": [
+      "brief_only",
+      "script_only",
+      "captions_only",
+      "selected_scenes",
+      "full_preview",
+      "final_render"
+    ]
+  },
+  "production_plan": {
+    "required_sections": [
+      "positioning_hook",
+      "viewer_goal",
+      "scene_table",
+      "screen_capture_plan",
+      "narration_script",
+      "caption_plan",
+      "render_pipeline",
+      "privacy_review",
+      "missing_artifacts"
+    ],
+    "preview_policy": {
+      "preview_before_final_render": true,
+      "allowed_preview_outputs": ["storyboard_table", "script_preview", "low_resolution_video", "proof_manifest"],
+      "approval_required_before_final_render": true
+    }
+  },
+  "content_backlog": {
+    "user_visible_name": "Video Request Queue",
+    "purpose": "Track creative production work as requests, assets, revisions, previews, and approvals without exposing implementation governance details to ordinary users.",
+    "request_types": [
+      "new_video",
+      "revise_video",
+      "replace_audio",
+      "replace_screen_recording",
+      "caption_fix",
+      "cover_image",
+      "publish_package"
+    ],
+    "item_fields": [
+      "request_id",
+      "title",
+      "status",
+      "priority",
+      "owner",
+      "due_hint",
+      "current_brief_revision",
+      "next_action",
+      "blocked_reason"
+    ],
+    "internal_evidence_refs": [
+      "asset_manifest",
+      "brief_revision",
+      "production_plan",
+      "preview_manifest",
+      "render_manifest",
+      "review_note"
+    ],
+    "ordinary_user_hidden_fields": [
+      "route_context_hash",
+      "prompt_contract_id",
+      "worker_trace",
+      "close_gate_evidence"
+    ]
+  },
+  "folder_import_contract": {
+    "root": "video-request/",
+    "required_files": [
+      "request.json",
+      "brief.md"
+    ],
+    "optional_files": [
+      "assets/manifest.json",
+      "references/README.md",
+      "output/README.md"
+    ],
+    "expected_layout": [
+      "video-request/request.json",
+      "video-request/brief.md",
+      "video-request/assets/",
+      "video-request/assets/manifest.json",
+      "video-request/references/",
+      "video-request/output/"
+    ],
+    "import_result": {
+      "success_status": "draft",
+      "blocked_status": "draft",
+      "blocked_reason_required_when": ["missing_required_file", "unsupported_asset_type", "public_safety_violation"]
+    }
+  },
+  "public_safety": {
+    "public_fixtures_may_include": [
+      "request summaries",
+      "asset hashes",
+      "status labels",
+      "scene summaries",
+      "render manifest summaries"
+    ],
+    "public_fixtures_must_not_include": [
+      "source request text without summary",
+      "local machine paths",
+      "credential strings",
+      "raw transcripts unless explicitly approved",
+      "private evaluator output"
+    ],
+    "generated_media_default_git_policy": "ignored"
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "schema_version": "content-sys.capabilities.status.source.v1",
+  "subsystem_id": "content-sys",
+  "status": "available",
+  "features": [
+    {
+      "id": "route_context",
+      "version": "0.1.0"
+    },
+    {
+      "id": "protocol_registry",
+      "version": "0.1.0"
+    },
+    {
+      "id": "expert_routing",
+      "version": "0.1.0"
+    },
+    {
+      "id": "evidence_gate",
+      "version": "0.1.0"
+    },
+    {
+      "id": "session_meta_router_compat",
+      "version": "0.1.0"
+    },
+    {
+      "id": "video_request_workflow",
+      "version": "0.1.0"
+    },
+    {
+      "id": "aming_claw_test_route",
+      "version": "0.1.0"
+    }
+  ],
+  "readiness_checks": [
+    {
+      "name": "manifest_json_parse",
+      "source": "system-fixture/manifest.json",
+      "required": true
+    },
+    {
+      "name": "capability_status_source_present",
+      "source": "system-fixture/capabilities/capability-status.json",
+      "required": true
+    },
+    {
+      "name": "route_context_profiles_present",
+      "source": "system-fixture/route-context/route-profiles.json",
+      "required": true
+    },
+    {
+      "name": "protocol_registry_present",
+      "source": "system-fixture/protocols/protocol-registry.json",
+      "required": true
+    },
+    {
+      "name": "evidence_policy_present",
+      "source": "system-fixture/evidence/evidence-policy.json",
+      "required": true
+    },
+    {
+      "name": "session_meta_router_descriptor_present",
+      "source": "system-fixture/session-meta-router/capability-descriptor.json",
+      "required": true
+    },
+    {
+      "name": "aming_claw_test_route_manifest_present",
+      "source": ".aming-claw/test-routes.json",
+      "required": true
+    },
+    {
+      "name": "video_request_workflow_present",
+      "source": "content-system/video-request-workflow.json",
+      "required": true
+    }
+  ],
+  "route_context_contract": {
+    "schema_version": "session_route_decision.v1",
+    "required_fields": [
+      "route_context_hash",
+      "prompt_contract_id",
+      "visible_injection_manifest_hash_or_manifest",
+      "caller_role",
+      "allowed_actions",
+      "blocked_actions",
+      "required_lanes",
+      "required_evidence"
+    ],
+    "route_token_supported": true,
+    "write_gate_owner": "content-sys.route_context_contract"
+  },
+  "privacy_boundary": {
+    "public_safe_output_only": true,
+    "external_poller_access": "read_only",
+    "external_poller_write_gate_owner": false,
+    "registered_external_context_only": true,
+    "forbidden_output_classes": [
+      "user_private_content",
+      "raw_memory",
+      "hidden_prompt",
+      "private_decision_body",
+      "unregistered_external_context"
+    ]
+  }
+}

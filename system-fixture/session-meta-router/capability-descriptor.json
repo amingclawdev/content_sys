@@ -1,0 +1,132 @@
+{
+  "schema_version": "content-sys.session_meta_router_capability.v1",
+  "subsystem_id": "content-sys",
+  "plugin_name": "Content Production System",
+  "purpose": "Public-safe compatibility contract for session-level route decisions, managed handoff, standalone readiness, and worker prompt boundaries.",
+  "standalone_entrypoints": [
+    {
+      "id": "content-sys.capabilities.describe.v1",
+      "write_capable": false,
+      "description": "Return this public descriptor and readiness policy."
+    },
+    {
+      "id": "content-sys.readiness.check.v1",
+      "write_capable": false,
+      "description": "Verify local fixture files needed for standalone operation."
+    },
+    {
+      "id": "content-sys.worker.prompt.public_refs.v1",
+      "write_capable": false,
+      "description": "Build worker prompt refs from route identity and public summaries only."
+    },
+    {
+      "id": "content-sys.test.route.plan.v1",
+      "write_capable": false,
+      "description": "Expose the deterministic Aming Claw fixture test route for public verification."
+    },
+    {
+      "id": "content-sys.video.request.update.v1",
+      "write_capable": true,
+      "description": "Update a video request, brief revision, or asset manifest under a route gate."
+    }
+  ],
+  "managed_entrypoints": [
+    {
+      "id": "content-sys.checkpoint.write.v1",
+      "write_capable": true,
+      "description": "Write a governed content checkpoint after bounded worker evidence."
+    },
+    {
+      "id": "content-sys.export.bundle.v1",
+      "write_capable": true,
+      "description": "Export a public-safe content bundle after route and evidence gates."
+    },
+    {
+      "id": "content-sys.merge.close.v1",
+      "write_capable": true,
+      "description": "Merge or close governed content work after verification evidence."
+    }
+  ],
+  "standalone_readiness": {
+    "passes_without_meta_router": true,
+    "required_files": [
+      "README.md",
+      "system-fixture/manifest.json",
+      "system-fixture/route-context/route-profiles.json",
+      "system-fixture/capabilities/capability-status.json",
+      "system-fixture/session-meta-router/capability-descriptor.json",
+      ".aming-claw/test-routes.json",
+      "content-system/video-request-workflow.json"
+    ],
+    "checks": [
+      "descriptor_json_parse",
+      "required_files_exist",
+      "route_context_fixture_present",
+      "capability_status_descriptor_present",
+      "aming_claw_test_route_manifest_present",
+      "video_request_workflow_present"
+    ]
+  },
+  "skill_names": [
+    "content-system",
+    "aming-claw"
+  ],
+  "backlog_project_id": "content-sys",
+  "route_context_contract": {
+    "schema_version": "session_route_decision.v1",
+    "required_fields": [
+      "route_context_hash",
+      "prompt_contract_id",
+      "visible_injection_manifest_hash_or_manifest",
+      "caller_role",
+      "allowed_actions",
+      "blocked_actions",
+      "required_lanes",
+      "required_evidence"
+    ],
+    "route_token_supported": true,
+    "visible_manifest_policy": "hash_or_manifest_required"
+  },
+  "can_run_without_judgment_brain": true,
+  "can_run_without_aming_claw": true,
+  "write_gate_policy": {
+    "write_capable_entrypoints_require_route_identity": true,
+    "protected_actions": [
+      "file_modify",
+      "checkpoint",
+      "export",
+      "merge",
+      "close"
+    ],
+    "protected_caller_roles": [
+      "observer",
+      "independent_reviewer",
+      "reviewer"
+    ],
+    "direct_protected_action_policy": "blocked_without_bounded_worker_evidence_or_route_consuming_waiver",
+    "bounded_dispatch_evidence_required_fields": [
+      "worker_id_or_subagent_id",
+      "route_context_hash",
+      "prompt_contract_id",
+      "owned_files",
+      "evidence_hash"
+    ],
+    "generic_waiver_policy": "rejected_unless_consumes_route_identity"
+  },
+  "worker_prompt_boundary": {
+    "allowed_fields": [
+      "route_id",
+      "route_context_hash",
+      "prompt_contract_id",
+      "evidence_hash",
+      "public_summary"
+    ],
+    "forbidden_fields": [
+      "private_raw_memory",
+      "hidden_prompt",
+      "raw_event_text",
+      "private_decision_body"
+    ],
+    "public_safe_visible_refs_only": true
+  }
+}

@@ -50,6 +50,18 @@
       ]
     },
     {
+      "id": "video_request_intake",
+      "required_for": ["content_request_queue_entry", "folder_import", "preview_approval"],
+      "artifacts": [
+        "video_request_manifest",
+        "asset_manifest",
+        "brief_revision",
+        "production_plan",
+        "preview_manifest",
+        "privacy_review"
+      ]
+    },
+    {
       "id": "demo_reproducibility_evaluation",
       "required_for": ["main_demo_candidate_selection", "demo_story_commit_selection"],
       "artifacts": [
@@ -83,6 +95,11 @@
       "id": "video_demo_gate",
       "decision": "block_without_production_contract",
       "requires": ["demo_brief", "storyboard_scene_table", "shot_list", "render_pipeline", "privacy_review"]
+    },
+    {
+      "id": "video_request_gate",
+      "decision": "block_without_request_contract",
+      "requires": ["video_request_manifest", "asset_manifest", "brief_revision", "privacy_review"]
     },
     {
       "id": "main_demo_candidate_gate",

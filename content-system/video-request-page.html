@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Video Request Queue</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17201a;
+      --muted: #5d6a60;
+      --line: #cbd7cb;
+      --field: #f7faf6;
+      --page: #fbfcf8;
+      --panel: #ffffff;
+      --accent: #256f62;
+      --accent-strong: #16534a;
+      --warn: #9c5a20;
+      --ok: #327b38;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--page);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.45;
+    }
+
+    main {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 24px 0 40px;
+    }
+
+    header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 16px;
+      align-items: end;
+      padding: 0 0 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 720;
+      letter-spacing: 0;
+    }
+
+    h2 {
+      font-size: 18px;
+      font-weight: 680;
+      letter-spacing: 0;
+    }
+
+    h3 {
+      font-size: 14px;
+      font-weight: 680;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin-top: 6px;
+      color: var(--muted);
+      max-width: 720px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(360px, 0.9fr) minmax(420px, 1.1fr);
+      gap: 18px;
+      align-items: start;
+      padding-top: 20px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    .stack {
+      display: grid;
+      gap: 14px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    label {
+      display: grid;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--field);
+      color: var(--ink);
+      font: inherit;
+      padding: 10px 11px;
+    }
+
+    textarea {
+      min-height: 112px;
+      resize: vertical;
+    }
+
+    input[type="file"] {
+      padding: 9px;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      overflow: hidden;
+    }
+
+    .segmented button {
+      border: 0;
+      border-radius: 0;
+      background: var(--panel);
+      color: var(--muted);
+    }
+
+    .segmented button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    button {
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      padding: 10px 12px;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: transparent;
+      color: var(--accent-strong);
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+      outline: 3px solid rgba(37, 111, 98, 0.24);
+      outline-offset: 1px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .status {
+      min-height: 48px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 8px;
+      color: var(--muted);
+      background: var(--field);
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .status.active {
+      border-color: var(--accent);
+      color: var(--accent-strong);
+      background: #eef7f2;
+      font-weight: 700;
+    }
+
+    .queue {
+      display: grid;
+      gap: 10px;
+    }
+
+    .request-card {
+      display: grid;
+      gap: 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      background: var(--panel);
+    }
+
+    .card-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: start;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 4px 9px;
+      color: var(--accent-strong);
+      background: #eef7f2;
+      font-size: 12px;
+      font-weight: 720;
+      white-space: nowrap;
+    }
+
+    .meta {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .request-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .empty {
+      border: 1px dashed var(--line);
+      border-radius: 8px;
+      color: var(--muted);
+      padding: 16px;
+      background: var(--field);
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .warn {
+      color: var(--warn);
+    }
+
+    .ok {
+      color: var(--ok);
+    }
+
+    pre {
+      margin: 0;
+      overflow: auto;
+      max-height: 280px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #f4f6f3;
+      padding: 12px;
+      font-size: 12px;
+    }
+
+    @media (max-width: 900px) {
+      header,
+      .layout,
+      .row {
+        grid-template-columns: 1fr;
+      }
+
+      .status-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>Video Request Queue</h1>
+        <p class="subtitle">Create a structured video request from recordings, audio, references, and revision notes.</p>
+      </div>
+      <button class="secondary" id="exportButton" type="button">Export Manifest</button>
+    </header>
+
+    <section class="layout" aria-label="Video request workflow">
+      <form class="panel stack" id="requestForm">
+        <div class="toolbar">
+          <h2>New Request</h2>
+          <div class="segmented" aria-label="Intake mode">
+            <button class="active" id="pageMode" type="button">Page</button>
+            <button id="folderMode" type="button">Folder</button>
+          </div>
+        </div>
+
+        <label>
+          Title
+          <input id="title" name="title" autocomplete="off" placeholder="Launch demo cut">
+        </label>
+
+        <label>
+          Requirement
+          <textarea id="requirement" name="requirement" placeholder="Describe the video goal, audience, message, and constraints."></textarea>
+        </label>
+
+        <div class="row">
+          <label>
+            Audience
+            <input id="audience" name="audience" placeholder="Builder operators">
+          </label>
+          <label>
+            Duration
+            <select id="duration" name="duration">
+              <option>60 to 90 seconds</option>
+              <option>90 to 120 seconds</option>
+              <option>3 to 5 minutes</option>
+              <option>Proof cut</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="row">
+          <label>
+            Channel
+            <select id="channel" name="channel">
+              <option>Product page</option>
+              <option>Launch post</option>
+              <option>Investor update</option>
+              <option>Internal review</option>
+            </select>
+          </label>
+          <label>
+            Next Action
+            <select id="nextAction" name="nextAction">
+              <option>Prepare brief</option>
+              <option>Review assets</option>
+              <option>Create production plan</option>
+              <option>Render preview</option>
+            </select>
+          </label>
+        </div>
+
+        <label>
+          Recordings and references
+          <input id="assets" name="assets" type="file" multiple>
+        </label>
+
+        <label>
+          Revision note
+          <textarea id="revision" name="revision" placeholder="Optional: what should change from the last version?"></textarea>
+        </label>
+
+        <button type="submit">Add Request</button>
+        <p class="hint" id="modeHint">Page mode stores a local request manifest in this browser session.</p>
+      </form>
+
+      <section class="stack">
+        <div class="panel stack">
+          <div class="toolbar">
+            <h2>Status Flow</h2>
+            <span class="hint">Lightweight content backlog</span>
+          </div>
+          <div class="status-grid" id="statusGrid"></div>
+        </div>
+
+        <div class="panel stack">
+          <div class="toolbar">
+            <h2>Requests</h2>
+            <button class="secondary" id="clearButton" type="button">Clear</button>
+          </div>
+          <div class="queue" id="queue"></div>
+        </div>
+
+        <div class="panel stack">
+          <h2>Manifest Preview</h2>
+          <pre id="manifestPreview" aria-live="polite"></pre>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const states = [
+      "draft",
+      "assets_ready",
+      "brief_ready",
+      "plan_ready",
+      "preview_ready",
+      "revision_requested",
+      "approved",
+      "rendered",
+      "published",
+      "archived"
+    ];
+
+    const labels = {
+      draft: "Draft",
+      assets_ready: "Assets Ready",
+      brief_ready: "Brief Ready",
+      plan_ready: "Plan Ready",
+      preview_ready: "Preview Ready",
+      revision_requested: "Revision Requested",
+      approved: "Approved",
+      rendered: "Rendered",
+      published: "Published",
+      archived: "Archived"
+    };
+
+    const form = document.querySelector("#requestForm");
+    const queue = document.querySelector("#queue");
+    const statusGrid = document.querySelector("#statusGrid");
+    const preview = document.querySelector("#manifestPreview");
+    const pageMode = document.querySelector("#pageMode");
+    const folderMode = document.querySelector("#folderMode");
+    const modeHint = document.querySelector("#modeHint");
+    let mode = "page";
+    let requests = [];
+
+    function setMode(nextMode) {
+      mode = nextMode;
+      pageMode.classList.toggle("active", mode === "page");
+      folderMode.classList.toggle("active", mode === "folder");
+      modeHint.textContent = mode === "page"
+        ? "Page mode stores a local request manifest in this browser session."
+        : "Folder mode mirrors video-request/request.json plus brief.md and assets/manifest.json.";
+      render();
+    }
+
+    function shortId() {
+      return Math.random().toString(16).slice(2, 10);
+    }
+
+    function nextStatus(current, direction) {
+      const index = states.indexOf(current);
+      const nextIndex = Math.min(Math.max(index + direction, 0), states.length - 1);
+      return states[nextIndex];
+    }
+
+    function assetSummary(fileList) {
+      return Array.from(fileList || []).map((file) => ({
+        name: file.name,
+        size_bytes: file.size,
+        type: file.type || "unknown"
+      }));
+    }
+
+    function addRequest(event) {
+      event.preventDefault();
+      const data = new FormData(form);
+      const assets = assetSummary(document.querySelector("#assets").files);
+      const revisionNote = String(data.get("revision") || "").trim();
+      const request = {
+        request_id: `video-${shortId()}`,
+        intake_mode: mode,
+        title: String(data.get("title") || "Untitled video request").trim(),
+        status: assets.length ? "assets_ready" : "draft",
+        goal_summary: String(data.get("requirement") || "").trim(),
+        target_audience: String(data.get("audience") || "").trim(),
+        desired_duration: String(data.get("duration") || "").trim(),
+        distribution_channel: String(data.get("channel") || "").trim(),
+        next_action: String(data.get("nextAction") || "").trim(),
+        asset_counts: {
+          total: assets.length,
+          screen_recording: assets.filter((item) => item.type.startsWith("video/")).length,
+          audio_recording: assets.filter((item) => item.type.startsWith("audio/")).length,
+          image_reference: assets.filter((item) => item.type.startsWith("image/")).length
+        },
+        assets,
+        current_brief_revision: revisionNote ? "brief-rev-002" : "brief-rev-001",
+        revisions: [
+          {
+            revision_id: "brief-rev-001",
+            change_summary: "Initial request",
+            rerender_scope: "brief_only"
+          }
+        ]
+      };
+
+      if (revisionNote) {
+        request.status = "revision_requested";
+        request.revisions.push({
+          revision_id: "brief-rev-002",
+          change_summary: revisionNote,
+          rerender_scope: "selected_scenes"
+        });
+      }
+
+      requests = [request, ...requests];
+      form.reset();
+      render();
+    }
+
+    function manifest() {
+      return {
+        schema_version: "content-sys.video_request_manifest.v1",
+        generated_by: "video-request-page",
+        request_count: requests.length,
+        requests
+      };
+    }
+
+    function renderStatus() {
+      const active = requests[0]?.status || "draft";
+      statusGrid.innerHTML = "";
+      states.forEach((state) => {
+        const node = document.createElement("div");
+        node.className = state === active ? "status active" : "status";
+        node.textContent = labels[state];
+        statusGrid.appendChild(node);
+      });
+    }
+
+    function renderQueue() {
+      queue.innerHTML = "";
+      if (!requests.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "No video requests yet.";
+        queue.appendChild(empty);
+        return;
+      }
+
+      requests.forEach((request) => {
+        const card = document.createElement("article");
+        card.className = "request-card";
+        card.innerHTML = `
+          <div class="card-head">
+            <div>
+              <h3></h3>
+              <p class="meta"></p>
+            </div>
+            <span class="badge"></span>
+          </div>
+          <p class="meta"></p>
+          <div class="request-actions">
+            <button class="secondary" type="button" data-action="back">Back</button>
+            <button class="secondary" type="button" data-action="forward">Forward</button>
+            <button class="secondary" type="button" data-action="revise">Request Revision</button>
+          </div>
+        `;
+        card.querySelector("h3").textContent = request.title;
+        card.querySelector(".badge").textContent = labels[request.status];
+        card.querySelectorAll(".meta")[0].textContent =
+          `${request.distribution_channel || "Channel unset"} | ${request.desired_duration || "Duration unset"} | ${request.asset_counts.total} assets`;
+        card.querySelectorAll(".meta")[1].textContent =
+          request.goal_summary || "No requirement summary yet.";
+        card.querySelector("[data-action='back']").addEventListener("click", () => {
+          request.status = nextStatus(request.status, -1);
+          render();
+        });
+        card.querySelector("[data-action='forward']").addEventListener("click", () => {
+          request.status = nextStatus(request.status, 1);
+          render();
+        });
+        card.querySelector("[data-action='revise']").addEventListener("click", () => {
+          request.status = "revision_requested";
+          request.current_brief_revision = `brief-rev-${String(request.revisions.length + 1).padStart(3, "0")}`;
+          request.revisions.push({
+            revision_id: request.current_brief_revision,
+            change_summary: "Revision requested from queue",
+            rerender_scope: "selected_scenes"
+          });
+          render();
+        });
+        queue.appendChild(card);
+      });
+    }
+
+    function render() {
+      renderStatus();
+      renderQueue();
+      preview.textContent = JSON.stringify(manifest(), null, 2);
+    }
+
+    function exportManifest() {
+      const blob = new Blob([JSON.stringify(manifest(), null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "video-request-manifest.json";
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    form.addEventListener("submit", addRequest);
+    pageMode.addEventListener("click", () => setMode("page"));
+    folderMode.addEventListener("click", () => setMode("folder"));
+    document.querySelector("#clearButton").addEventListener("click", () => {
+      requests = [];
+      render();
+    });
+    document.querySelector("#exportButton").addEventListener("click", exportManifest);
+    render();
+  </script>
+</body>
+</html>

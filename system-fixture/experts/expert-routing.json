@@ -38,9 +38,22 @@
     },
     {
       "id": "video_workflow",
-      "trigger_terms": ["video", "script", "voice", "localization", "demo recording"],
+      "trigger_terms": [
+        "video",
+        "video request",
+        "screen recording",
+        "audio recording",
+        "folder import",
+        "asset inbox",
+        "brief revision",
+        "script",
+        "voice",
+        "localization",
+        "demo recording"
+      ],
       "output_contract": "video_demo_production_plan.v1",
       "required_inputs": [
+        "video_request_manifest",
         "demo_goal",
         "target_audience",
         "viewer_stage",
@@ -50,6 +63,8 @@
         "desired_duration"
       ],
       "evidence_expectations": [
+        "asset_manifest",
+        "brief_revision_history",
         "scene_table",
         "screen_capture_plan",
         "narration_script",

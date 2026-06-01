@@ -113,9 +113,9 @@ class ContentDemoRenderContractTests(unittest.TestCase):
         ]
         for path in checked:
             text = path.read_text(encoding="utf-8")
-            for token in forbidden:
-                with self.subTest(path=path.name, token=token):
-                    self.assertNotIn(token, text)
+            for marker in forbidden:
+                with self.subTest(path=path.name, marker=marker):
+                    self.assertNotIn(marker, text)
 
     def test_toolchain_status_records_installed_cli_and_smoke_test(self):
         status = load_json(TOOLCHAIN_STATUS)

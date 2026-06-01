@@ -39,9 +39,45 @@ Core artifacts:
   caption, assembly, and verification flow.
 - `content-system/test-scenarios/`: executable scenario contract and current
   satisfaction/toolchain reports for media E2E readiness.
+- `content-system/video-request-workflow.json`: public machine contract for the
+  user-facing video request queue, folder import, asset inbox, brief revisions,
+  preview approval, rendering, and publishing states.
+- `content-system/video-request-page.html`: static first-pass intake page for
+  ordinary users to choose recordings, enter requirements, revise briefs, and
+  export a request manifest.
 - `content-system/capture-plan.md`, `content-system/narration-script.md`, and
   `content-system/captions/`: source-controlled inputs for future CLI capture,
   voice, caption, and render automation.
+
+## Video Request Workflow
+
+The primary operator path is a simple page: choose screen recordings, audio,
+images, or reference text; enter the video goal; revise the brief; then export a
+public-safe request manifest. The advanced path is folder import for CLI or
+batch work:
+
+```text
+video-request/
+  request.json
+  brief.md
+  assets/
+    manifest.json
+  references/
+  output/
+```
+
+Both paths map to the same `Video Request Queue` states:
+
+```text
+Draft -> Assets Ready -> Brief Ready -> Plan Ready -> Preview Ready
+-> Approved -> Rendered -> Published
+```
+
+Revisions never overwrite the original request. They create brief revision
+records with changed fields, affected scenes/assets, and rerender scope.
+Backlog semantics stay content-domain-specific: ordinary users see request
+status, next action, missing assets, and review notes; internal route hashes and
+close-gate evidence remain implementation evidence.
 
 ## Baseline Validation
 
