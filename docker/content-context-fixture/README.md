@@ -21,6 +21,8 @@ bash docker/content-context-fixture/run.sh
 
 Aming Claw is always cloned or checked out inside the container. The fixture does not mount a host Aming Claw checkout, does not require an Aming Claw self graph, and does not bootstrap `/opt/aming-claw` as a governed project.
 
-The fixture does not call models, does not use provider runtimes, does not pass host provider credentials, and does not depend on local private memory. The project bootstrap uses a public `route_waiver` scoped to `/workspace/content-sys`; summary output avoids private host paths, credentials, real media URLs, and private local-memory wording.
+The fixture does not call models, does not use provider runtimes, does not pass host provider credentials, and does not depend on host-only state. The project bootstrap uses a public `route_waiver` scoped to `/workspace/content-sys`; summary output avoids host paths, credentials, real media URLs, and raw prompt text.
 
 The primary artifact is `/artifacts/content-context-fixture-summary.json`. It reports `container_governance`, `governed_project`, `self_graph_required=false`, `privacy_boundary`, `tests`, `route_plan`, `bootstrap`, and `preflight` statuses.
+
+After the summary is generated, the container emits `/artifacts/content-sys-demo-visualization.json` as a normalized display contract for frontend and demo tests. It contains stable status-card ids, ordered timeline events, container-relative artifact references, SHA-256 digests when available, the public route context hash and prompt contract id, the privacy boundary, and panel ids for rendering outside Docker. The summary is then updated with the visualization artifact path, status, and digest.

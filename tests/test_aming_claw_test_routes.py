@@ -5,6 +5,12 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 TEST_ROUTES = ROOT / ".aming-claw" / "test-routes.json"
+DEMO_VISUALIZATION_PATH = "/artifacts/content-sys-demo-visualization.json"
+DEMO_VISUALIZATION_SCHEMA = "content_sys.demo_visualization_evidence.v1"
+DEMO_ROUTE_ID = "content_sys_docker_context_fixture"
+DEMO_ROUTE_CONTEXT_HASH = "sha256:1e768f87eca75260e4b8516550bd66e23b541cfe138d5a28b692d83aa91fd8f3"
+DEMO_PROMPT_CONTRACT_ID = "content_sys.docker_context_fixture.v1"
+DEMO_INJECTION_MANIFEST_HASH = "sha256:029f833c734ca401668a9ab476972f308fcbded0ad95561d1dd5893dd7969777"
 
 
 def routes_by_id():
@@ -71,6 +77,19 @@ class AmingClawTestRouteTests(unittest.TestCase):
         artifacts = {artifact["id"]: artifact for artifact in route["artifacts"]}
 
         self.assertEqual(route["route_context"]["mode"], "docker_fixture")
+        self.assertEqual(route["route_context"]["route_id"], DEMO_ROUTE_ID)
+        self.assertEqual(
+            route["route_context"]["route_context_hash"],
+            DEMO_ROUTE_CONTEXT_HASH,
+        )
+        self.assertEqual(
+            route["route_context"]["prompt_contract_id"],
+            DEMO_PROMPT_CONTRACT_ID,
+        )
+        self.assertEqual(
+            route["route_context"]["visible_injection_manifest_hash"],
+            DEMO_INJECTION_MANIFEST_HASH,
+        )
         self.assertIn("container_governance", evidence_ids)
         self.assertIn("governed_project", evidence_ids)
         self.assertIn("self_graph_not_required", evidence_ids)
@@ -87,6 +106,37 @@ class AmingClawTestRouteTests(unittest.TestCase):
             artifacts["content_context_fixture_summary"]["description"],
         )
 
+    def test_docker_context_fixture_exposes_demo_visualization_evidence(self):
+        route = routes_by_id()["content_sys_docker_context_fixture"]
+        evidence_ids = set(route["test_flow_route"]["evidence_ids"])
+        evidence_requirements = {
+            requirement["id"]: requirement
+            for requirement in route["evidence_requirements"]
+        }
+        artifacts = {artifact["id"]: artifact for artifact in route["artifacts"]}
+
+        self.assertIn("demo_visualization_evidence", evidence_ids)
+        self.assertEqual(
+            evidence_requirements["demo_visualization_evidence"]["kind"],
+            "container_json_artifact",
+        )
+        self.assertEqual(
+            evidence_requirements["demo_visualization_evidence"]["expected"],
+            DEMO_VISUALIZATION_SCHEMA,
+        )
+        self.assertEqual(
+            artifacts["demo_visualization_evidence"]["path"],
+            DEMO_VISUALIZATION_PATH,
+        )
+        self.assertEqual(
+            artifacts["demo_visualization_evidence"]["schema_version"],
+            DEMO_VISUALIZATION_SCHEMA,
+        )
+        self.assertIn(
+            "frontend display contract",
+            artifacts["demo_visualization_evidence"]["description"],
+        )
+
     def test_docker_context_fixture_uses_main_ref_controls(self):
         route = routes_by_id()["content_sys_docker_context_fixture"]
         [command] = route["commands"]
@@ -100,6 +150,19 @@ class AmingClawTestRouteTests(unittest.TestCase):
         self.assertEqual(
             command["env"]["CONTENT_CONTEXT_GOVERNANCE_MODE"],
             "in_container_fresh_service",
+        )
+        self.assertEqual(command["env"]["CONTENT_CONTEXT_ROUTE_ID"], DEMO_ROUTE_ID)
+        self.assertEqual(
+            command["env"]["CONTENT_CONTEXT_ROUTE_CONTEXT_HASH"],
+            DEMO_ROUTE_CONTEXT_HASH,
+        )
+        self.assertEqual(
+            command["env"]["CONTENT_CONTEXT_PROMPT_CONTRACT_ID"],
+            DEMO_PROMPT_CONTRACT_ID,
+        )
+        self.assertEqual(
+            command["env"]["CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH"],
+            DEMO_INJECTION_MANIFEST_HASH,
         )
         self.assertEqual(command["env"]["CONTENT_SYS_REF"], "worktree")
         self.assertEqual(command["env"]["AMING_CLAW_REF"], "main")

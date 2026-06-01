@@ -111,6 +111,12 @@ class PublicSafetyTests(unittest.TestCase):
 
         self.assertEqual([], violations)
 
+    def test_demo_visualization_contract_sources_are_scanned(self):
+        scanned = {str(path.relative_to(ROOT)) for path in iter_public_text_files()}
+
+        self.assertIn(".aming-claw/test-routes.json", scanned)
+        self.assertIn("docker/content-context-fixture/run.sh", scanned)
+
 
 if __name__ == "__main__":
     unittest.main()

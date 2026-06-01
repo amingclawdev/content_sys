@@ -137,8 +137,10 @@
         "event_kind": "content_sys.docker_context_fixture.requested",
         "mode": "docker_fixture",
         "side_effect_class": "docker_fixture",
+        "route_id": "content_sys_docker_context_fixture",
         "route_context_hash": "sha256:1e768f87eca75260e4b8516550bd66e23b541cfe138d5a28b692d83aa91fd8f3",
-        "prompt_contract_id": "content_sys.docker_context_fixture.v1"
+        "prompt_contract_id": "content_sys.docker_context_fixture.v1",
+        "visible_injection_manifest_hash": "sha256:029f833c734ca401668a9ab476972f308fcbded0ad95561d1dd5893dd7969777"
       },
       "test_flow_route": {
         "evidence_ids": [
@@ -153,7 +155,8 @@
           "governed_project",
           "content_sys_bootstrap",
           "content_sys_preflight",
-          "self_graph_not_required"
+          "self_graph_not_required",
+          "demo_visualization_evidence"
         ]
       },
       "dependencies": [
@@ -239,6 +242,11 @@
           "id": "self_graph_not_required",
           "kind": "governance_boundary",
           "expected": "Aming Claw self graph is not required for this external-project fixture"
+        },
+        {
+          "id": "demo_visualization_evidence",
+          "kind": "container_json_artifact",
+          "expected": "content_sys.demo_visualization_evidence.v1"
         }
       ],
       "commands": [
@@ -253,6 +261,10 @@
             "PYTHONUTF8": "1",
             "CONTENT_CONTEXT_SOURCE_MODE": "mounted",
             "CONTENT_CONTEXT_GOVERNANCE_MODE": "in_container_fresh_service",
+            "CONTENT_CONTEXT_ROUTE_ID": "content_sys_docker_context_fixture",
+            "CONTENT_CONTEXT_ROUTE_CONTEXT_HASH": "sha256:1e768f87eca75260e4b8516550bd66e23b541cfe138d5a28b692d83aa91fd8f3",
+            "CONTENT_CONTEXT_PROMPT_CONTRACT_ID": "content_sys.docker_context_fixture.v1",
+            "CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH": "sha256:029f833c734ca401668a9ab476972f308fcbded0ad95561d1dd5893dd7969777",
             "CONTENT_SYS_REF": "worktree",
             "AMING_CLAW_REF": "main"
           },
@@ -289,6 +301,13 @@
           "kind": "governance_health_json",
           "path": "/artifacts/aming-claw-health.json",
           "description": "Health response from the fresh in-container governance service."
+        },
+        {
+          "id": "demo_visualization_evidence",
+          "kind": "demo_visualization_evidence_json",
+          "path": "/artifacts/content-sys-demo-visualization.json",
+          "schema_version": "content_sys.demo_visualization_evidence.v1",
+          "description": "Public-safe visualization evidence for demo dashboards, including status cards, timeline events, artifact references, privacy boundary, and frontend display contract."
         }
       ]
     }

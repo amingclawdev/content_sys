@@ -8,6 +8,8 @@ FIXTURE_DIR = ROOT / "docker" / "content-context-fixture"
 DOCKERFILE = FIXTURE_DIR / "Dockerfile"
 RUN_SH = FIXTURE_DIR / "run.sh"
 README = FIXTURE_DIR / "README.md"
+DEMO_VISUALIZATION_PATH = "/artifacts/content-sys-demo-visualization.json"
+DEMO_VISUALIZATION_SCHEMA = "content_sys.demo_visualization_evidence.v1"
 
 
 class ContentContextDockerFixtureTests(unittest.TestCase):
@@ -58,6 +60,40 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
         self.assertIn('/api/wf/{project}/preflight-check', text)
         self.assertIn('record_status "$preflight_path" "not_run" "bootstrap failed"', text)
 
+    def test_run_script_emits_normalized_demo_visualization_evidence_artifact(self):
+        text = RUN_SH.read_text(encoding="utf-8")
+
+        self.assertIn(DEMO_VISUALIZATION_PATH, text)
+        self.assertIn(DEMO_VISUALIZATION_SCHEMA, text)
+        self.assertIn('"schema_version": "content_sys.demo_visualization_evidence.v1"', text)
+        self.assertIn('"artifact_id"', text)
+        self.assertIn('"scenario_id"', text)
+        self.assertIn('"route_identity"', text)
+        self.assertIn("CONTENT_CONTEXT_ROUTE_ID", text)
+        self.assertIn("CONTENT_CONTEXT_ROUTE_CONTEXT_HASH", text)
+        self.assertIn("CONTENT_CONTEXT_PROMPT_CONTRACT_ID", text)
+        self.assertIn("CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH", text)
+        self.assertIn("hashlib.sha256", text)
+        self.assertIn('health.get("ok") is True or health.get("status") == "ok"', text)
+        for field in [
+            '"status_cards"',
+            '"timeline_events"',
+            '"artifact_refs"',
+            '"privacy_boundary"',
+            '"frontend_display_contract"',
+        ]:
+            with self.subTest(field=field):
+                self.assertIn(field, text)
+
+    def test_summary_references_demo_visualization_with_digest_status(self):
+        text = RUN_SH.read_text(encoding="utf-8")
+
+        self.assertIn(DEMO_VISUALIZATION_PATH, text)
+        self.assertIn('summary["demo_visualization', text)
+        self.assertIn('visualization_ref["path"]', text)
+        self.assertIn('visualization_ref["status"]', text)
+        self.assertIn('visualization_ref.get("digest"', text)
+
     def test_no_aming_claw_self_graph_is_required_for_fixture(self):
         text = RUN_SH.read_text(encoding="utf-8")
 
@@ -83,7 +119,11 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
             "AMING_CLAW_SOURCE",
             "CONTENT_CONTEXT_FIXTURE_INSIDE",
             "CONTENT_CONTEXT_GOVERNANCE_MODE",
+            "CONTENT_CONTEXT_PROMPT_CONTRACT_ID",
+            "CONTENT_CONTEXT_ROUTE_CONTEXT_HASH",
+            "CONTENT_CONTEXT_ROUTE_ID",
             "CONTENT_CONTEXT_SOURCE_MODE",
+            "CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH",
             "CONTENT_SYS_REF",
             "CONTENT_SYS_REPO",
             "CONTENT_SYS_SOURCE",

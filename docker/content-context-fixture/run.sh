@@ -11,13 +11,17 @@ AMING_CLAW_REF="${AMING_CLAW_REF:-main}"
 CONTENT_CONTEXT_GOVERNANCE_MODE="${CONTENT_CONTEXT_GOVERNANCE_MODE:-in_container_fresh_service}"
 GOVERNANCE_URL="${GOVERNANCE_URL:-http://127.0.0.1:40000}"
 GOVERNANCE_PORT="${GOVERNANCE_PORT:-40000}"
+CONTENT_CONTEXT_ROUTE_ID="${CONTENT_CONTEXT_ROUTE_ID:-content_sys_docker_context_fixture}"
 CONTENT_CONTEXT_ROUTE_CONTEXT_HASH="${CONTENT_CONTEXT_ROUTE_CONTEXT_HASH:-sha256:1e768f87eca75260e4b8516550bd66e23b541cfe138d5a28b692d83aa91fd8f3}"
 CONTENT_CONTEXT_PROMPT_CONTRACT_ID="${CONTENT_CONTEXT_PROMPT_CONTRACT_ID:-content_sys.docker_context_fixture.v1}"
+CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH="${CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH:-sha256:029f833c734ca401668a9ab476972f308fcbded0ad95561d1dd5893dd7969777}"
 export CONTENT_CONTEXT_GOVERNANCE_MODE
 export GOVERNANCE_URL
 export GOVERNANCE_PORT
+export CONTENT_CONTEXT_ROUTE_ID
 export CONTENT_CONTEXT_ROUTE_CONTEXT_HASH
 export CONTENT_CONTEXT_PROMPT_CONTRACT_ID
+export CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH
 
 repo_root() {
   git -C "$SCRIPT_DIR/../.." rev-parse --show-toplevel
@@ -39,6 +43,10 @@ host_run() {
     -e "CONTENT_SYS_REF=$CONTENT_SYS_REF"
     -e "AMING_CLAW_REF=$AMING_CLAW_REF"
     -e "CONTENT_CONTEXT_GOVERNANCE_MODE=$CONTENT_CONTEXT_GOVERNANCE_MODE"
+    -e "CONTENT_CONTEXT_ROUTE_CONTEXT_HASH=$CONTENT_CONTEXT_ROUTE_CONTEXT_HASH"
+    -e "CONTENT_CONTEXT_PROMPT_CONTRACT_ID=$CONTENT_CONTEXT_PROMPT_CONTRACT_ID"
+    -e "CONTENT_CONTEXT_ROUTE_ID=$CONTENT_CONTEXT_ROUTE_ID"
+    -e "CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH=$CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH"
   )
 
   if [[ "$SOURCE_MODE" == "mounted" ]]; then
@@ -321,6 +329,243 @@ raise SystemExit(0 if status == "passed" else 1)
 PY
 }
 
+json_demo_visualization() {
+  local summary_path="$1"
+  local route_plan_path="$2"
+  local bootstrap_path="$3"
+  local preflight_path="$4"
+  local health_path="$5"
+  local output_path="$6"
+
+  python3 - "$summary_path" "$route_plan_path" "$bootstrap_path" "$preflight_path" "$health_path" "$output_path" <<'PY'
+import hashlib
+import json
+import os
+import pathlib
+import sys
+
+
+summary_path = pathlib.Path(sys.argv[1])
+route_plan_path = pathlib.Path(sys.argv[2])
+bootstrap_path = pathlib.Path(sys.argv[3])
+preflight_path = pathlib.Path(sys.argv[4])
+health_path = pathlib.Path(sys.argv[5])
+output_path = pathlib.Path(sys.argv[6])
+
+
+def load_json(path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return default
+
+
+def file_digest(path):
+    if not path.is_file():
+        return None
+    return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def contract_path(path):
+    text = str(path)
+    return text[1:] if text.startswith("/") else text
+
+
+def artifact_ref(artifact_id, path, status, include_digest=True, digest_status=None):
+    ref = {
+        "id": artifact_id,
+        "path": contract_path(path),
+        "status": status,
+    }
+    digest = file_digest(path) if include_digest else None
+    if digest:
+        ref["digest"] = digest
+    elif digest_status:
+        ref["digest_status"] = digest_status
+    return ref
+
+
+def nested(data, path, default):
+    value = data
+    for part in path:
+        if isinstance(value, dict) and part in value:
+            value = value[part]
+        else:
+            return default
+    return value
+
+
+def privacy_status(privacy):
+    expected = {
+        "host_home_mounted": False,
+        "host_provider_env": False,
+        "private_paths_emitted": False,
+    }
+    for key, expected_value in expected.items():
+        if privacy.get(key) != expected_value:
+            return "failed"
+    if privacy.get("model_calls") != "forbidden":
+        return "failed"
+    if privacy.get("provider_runtime") != "disabled":
+        return "failed"
+    return "passed"
+
+
+summary = load_json(summary_path, {})
+health = load_json(health_path, {})
+summary_status = "passed" if summary_path.is_file() else "missing"
+route_plan_status = nested(summary, ["route_plan", "status"], "not_run")
+bootstrap_status = nested(summary, ["bootstrap", "status"], "not_run")
+preflight_status = nested(summary, ["preflight", "status"], "not_run")
+tests_status = nested(summary, ["tests", "unit_test_discover"], "not_run")
+governance_status = nested(summary, ["container_governance", "status"], "not_run")
+governed_project_status = nested(summary, ["governed_project", "bootstrap", "status"], bootstrap_status)
+health_ok = health.get("ok") is True or health.get("status") == "ok"
+health_status = "passed" if health_ok else ("failed" if health else "not_run")
+privacy = nested(summary, ["privacy_boundary"], {})
+self_graph_status = "passed" if summary.get("self_graph_required") is False else "failed"
+route_identity = {
+    "prompt_contract_id": os.environ.get("CONTENT_CONTEXT_PROMPT_CONTRACT_ID", ""),
+    "route_context_hash": os.environ.get("CONTENT_CONTEXT_ROUTE_CONTEXT_HASH", ""),
+    "route_id": os.environ.get("CONTENT_CONTEXT_ROUTE_ID", ""),
+    "visible_injection_manifest_hash": os.environ.get(
+        "CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH",
+        "",
+    ),
+}
+
+
+artifact = {
+    "artifact_id": "content_sys_demo_visualization",
+    "artifact_refs": [
+        artifact_ref(
+            "content_context_fixture_summary",
+            summary_path,
+            summary_status,
+            include_digest=False,
+            digest_status="deferred_until_summary_reference_is_final",
+        ),
+        artifact_ref("content_sys_route_plan", route_plan_path, route_plan_status),
+        artifact_ref("content_sys_bootstrap", bootstrap_path, bootstrap_status),
+        artifact_ref("content_sys_preflight", preflight_path, preflight_status),
+        artifact_ref("aming_claw_health", health_path, health_status),
+        artifact_ref(
+            "content_sys_demo_visualization",
+            output_path,
+            "generated",
+            include_digest=False,
+            digest_status="recorded_in_summary_artifact_ref",
+        ),
+    ],
+    "fixture_id": "content_sys.docker_context_fixture",
+    "frontend_display_contract": {
+        "artifact_path": "artifacts/content-sys-demo-visualization.json",
+        "panel_ids": [
+            "content_sys_demo_status_cards",
+            "content_sys_demo_timeline",
+            "content_sys_demo_artifacts",
+            "content_sys_demo_privacy_boundary",
+        ],
+        "render_outside_docker": True,
+        "route_id": os.environ.get("CONTENT_CONTEXT_ROUTE_ID", ""),
+        "screen_id": "content_sys_demo_visualization",
+        "schema_version": "content_sys.demo_visualization_evidence.v1",
+    },
+    "privacy_boundary": {
+        "host_home_mounted": False,
+        "host_only_context_required": False,
+        "host_paths_emitted": False,
+        "host_provider_env": False,
+        "model_calls": "forbidden",
+        "provider_runtime": "disabled",
+        "raw_prompt_emitted": False,
+        "real_media_sources": "omitted",
+    },
+    "public_summary": "Public Docker fixture evidence for content-sys demo visualization is ready for frontend rendering.",
+    "route_identity": route_identity,
+    "route_refs": route_identity,
+    "scenario_id": "content_sys_docker_context_fixture",
+    "schema_version": "content_sys.demo_visualization_evidence.v1",
+    "status_cards": [
+        {"id": "container_governance", "sequence": 1, "status": governance_status},
+        {"id": "governed_project", "sequence": 2, "status": governed_project_status},
+        {"id": "bootstrap", "sequence": 3, "status": bootstrap_status},
+        {"id": "preflight", "sequence": 4, "status": preflight_status},
+        {"id": "tests", "sequence": 5, "status": tests_status},
+        {"id": "route_plan", "sequence": 6, "status": route_plan_status},
+        {"id": "privacy_boundary", "sequence": 7, "status": privacy_status(privacy)},
+        {"id": "self_graph_required", "sequence": 8, "status": self_graph_status},
+    ],
+    "timeline_events": [
+        {"id": "checkout", "sequence": 1, "status": "passed"},
+        {"id": "governance", "sequence": 2, "status": governance_status},
+        {"id": "bootstrap", "sequence": 3, "status": bootstrap_status},
+        {"id": "preflight", "sequence": 4, "status": preflight_status},
+        {"id": "tests", "sequence": 5, "status": tests_status},
+        {"id": "route_plan", "sequence": 6, "status": route_plan_status},
+        {"id": "summary", "sequence": 7, "status": summary_status},
+    ],
+}
+
+output_path.write_text(json.dumps(artifact, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+print(json.dumps(artifact, indent=2, sort_keys=True))
+PY
+}
+
+attach_demo_visualization_ref() {
+  local summary_path="$1"
+  local visualization_path="$2"
+
+  python3 - "$summary_path" "$visualization_path" <<'PY'
+import hashlib
+import json
+import pathlib
+import sys
+
+
+summary_path = pathlib.Path(sys.argv[1])
+visualization_path = pathlib.Path(sys.argv[2])
+
+
+def file_digest(path):
+    if not path.is_file():
+        return None
+    return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def contract_path(path):
+    text = str(path)
+    return text[1:] if text.startswith("/") else text
+
+
+summary = json.loads(summary_path.read_text(encoding="utf-8"))
+visualization_ref = {
+    "id": "content_sys_demo_visualization",
+    "path": contract_path(visualization_path),
+    "status": "passed" if visualization_path.is_file() else "missing",
+}
+digest = file_digest(visualization_path)
+if digest:
+    visualization_ref["digest"] = digest
+
+summary["demo_visualization_artifact"] = {
+    "digest": visualization_ref.get("digest", ""),
+    "path": visualization_ref["path"],
+    "status": visualization_ref["status"],
+}
+artifact_refs = [
+    ref
+    for ref in summary.get("artifact_refs", [])
+    if ref.get("id") != visualization_ref["id"]
+]
+artifact_refs.append(visualization_ref)
+summary["artifact_refs"] = artifact_refs
+
+summary_path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+print(json.dumps(summary, indent=2, sort_keys=True))
+PY
+}
+
 json_summary() {
   local content_root="$1"
   local aming_root="$2"
@@ -502,6 +747,9 @@ container_run() {
   local health_path="/artifacts/aming-claw-health.json"
   local bootstrap_path="/artifacts/content-sys-bootstrap.json"
   local preflight_path="/artifacts/content-sys-preflight.json"
+  local route_plan_path="/artifacts/content-sys-route-plan.json"
+  local summary_path="/artifacts/content-context-fixture-summary.json"
+  local visualization_path="/artifacts/content-sys-demo-visualization.json"
   local bootstrap_status=0
   local governance_status=0
   local install_status=0
@@ -557,7 +805,7 @@ container_run() {
     --scenario content_sys_public_fixture_tests \
     --project-root "$content_root" \
     --json \
-    > /artifacts/content-sys-route-plan.json \
+    > "$route_plan_path" \
     || route_plan_status=$?
 
   json_summary \
@@ -570,7 +818,17 @@ container_run() {
     "$health_path" \
     "$bootstrap_path" \
     "$preflight_path" \
-    /artifacts/content-context-fixture-summary.json
+    "$summary_path"
+
+  json_demo_visualization \
+    "$summary_path" \
+    "$route_plan_path" \
+    "$bootstrap_path" \
+    "$preflight_path" \
+    "$health_path" \
+    "$visualization_path"
+
+  attach_demo_visualization_ref "$summary_path" "$visualization_path"
 
   if [[ -n "${GOVERNANCE_PID:-}" ]]; then
     kill "$GOVERNANCE_PID" >/dev/null 2>&1 || true
