@@ -61,6 +61,8 @@ Pre-supplied prompt/output/receipt/call-proof hashes are not accepted as live-pr
 
 The live route may receive public configuration names such as `CONTENT_CONTEXT_PROVIDER`, `CONTENT_CONTEXT_PROVIDER_MODE`, and `CONTENT_CONTEXT_MODEL`. Auth-bearing values and provider command values are never written to summaries, receipts, logs, or route plans. Provider labels and model names are treated as public metadata; model identity is recorded as a hash in the receipt.
 
+When an outer audited harness reuses provider authentication, pass only the public label `CONTENT_CONTEXT_PROVIDER_AUTH_REUSE_MODE=AUTH_REUSED_FROM_HOST`. The fixture may record that auth-reuse mode as metadata, but credential files and values must stay outside artifacts and must never be baked into images.
+
 Expected live artifacts:
 
 - `/artifacts/content-sys-live-ai-provider-receipt.json`

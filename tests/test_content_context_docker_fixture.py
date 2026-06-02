@@ -24,6 +24,19 @@ LIVE_REDACTION_SCHEMA = "content_sys.live_ai_redaction_report.v1"
 LIVE_LOG_SCHEMA = "content_sys.live_ai_public_run_log.v1"
 
 
+def fixture_subprocess_env(extra=None):
+    env = os.environ.copy()
+    fixture_inside = env.get("CONTENT_CONTEXT_FIXTURE_INSIDE")
+    for key in list(env):
+        if key.startswith("CONTENT_CONTEXT_"):
+            env.pop(key)
+    if fixture_inside:
+        env["CONTENT_CONTEXT_FIXTURE_INSIDE"] = fixture_inside
+    if extra:
+        env.update(extra)
+    return env
+
+
 class ContentContextDockerFixtureTests(unittest.TestCase):
     def test_fixture_files_exist(self):
         self.assertTrue(DOCKERFILE.is_file())
@@ -106,6 +119,7 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
                 "live_provider",
             ],
             cwd=ROOT,
+            env=fixture_subprocess_env(),
             text=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -117,13 +131,14 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
 
     def test_live_provider_mode_rejects_legacy_hash_only_proof(self):
         hash_ref = "sha256:" + ("a" * 64)
-        env = {
-            **os.environ,
-            "CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH": hash_ref,
-            "CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH": hash_ref,
-            "CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH": hash_ref,
-            "CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH": hash_ref,
-        }
+        env = fixture_subprocess_env(
+            {
+                "CONTENT_CONTEXT_LIVE_PROVIDER_RECEIPT_HASH": hash_ref,
+                "CONTENT_CONTEXT_LIVE_PROVIDER_PROMPT_HASH": hash_ref,
+                "CONTENT_CONTEXT_LIVE_PROVIDER_MODEL_OUTPUT_HASH": hash_ref,
+                "CONTENT_CONTEXT_LIVE_PROVIDER_CALL_PROOF_HASH": hash_ref,
+            }
+        )
         result = subprocess.run(
             [
                 "bash",
@@ -161,6 +176,7 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
                 "printf ok",
             ],
             cwd=ROOT,
+            env=fixture_subprocess_env(),
             text=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -192,6 +208,8 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
         self.assertIn('"evidence_mode": evidence_mode', text)
         self.assertIn('"calls_models": model_call_mode', text)
         self.assertIn('"provider_backed": provider_backed', text)
+        self.assertIn('"auth_reuse_mode": auth_reuse_mode', text)
+        self.assertIn('"auth_reused_from_host": auth_reused_from_host', text)
         self.assertIn('evidence_mode = "schema_proof"', text)
         self.assertIn('model_call_mode = False', text)
         self.assertIn('provider_backed = False', text)
@@ -221,6 +239,8 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
         text = RUN_SH.read_text(encoding="utf-8")
 
         self.assertIn("def scan_public_artifacts", text)
+        self.assertIn("public_auth_metadata_names", text)
+        self.assertIn("CONTENT_CONTEXT_PROVIDER_AUTH_REUSE_MODE", text)
         self.assertIn('path.read_text(encoding="utf-8", errors="replace")', text)
         self.assertIn("scan_paths = [receipt_path, lane_path, log_path]", text)
         self.assertIn("scan_paths.append(summary_path)", text)
@@ -266,10 +286,11 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
             log_path = tmp_path / "log.json"
             summary_path.write_text('{"live_ai": {}}\n', encoding="utf-8")
             env = {
-                **os.environ,
+                **fixture_subprocess_env(),
                 "CONTENT_CONTEXT_LIVE_AI": "1",
                 "CONTENT_CONTEXT_PROVIDER": "real-provider",
                 "CONTENT_CONTEXT_PROVIDER_MODE": "live_provider",
+                "CONTENT_CONTEXT_PROVIDER_AUTH_REUSE_MODE": "AUTH_REUSED_FROM_HOST",
                 "CONTENT_CONTEXT_MODEL": "public-demo-model",
                 "CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND": command,
                 "CONTENT_CONTEXT_LIVE_PROVIDER_TIMEOUT_SECONDS": "10",
@@ -307,6 +328,8 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
 
         self.assertEqual(receipt["evidence_mode"], "actual_provider_command_execution")
         self.assertTrue(receipt["model_call"]["provider_backed"])
+        self.assertEqual(receipt["provider"]["auth_reuse_mode"], "AUTH_REUSED_FROM_HOST")
+        self.assertTrue(receipt["provider"]["auth_reused_from_host"])
         self.assertEqual(receipt["provider"]["command_value_stored"], False)
         self.assertEqual(redaction["status"], "passed")
         self.assertEqual(redaction["scan"]["violation_count"], 0)
@@ -371,8 +394,10 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
             "AMING_CLAW_REF",
             "AMING_CLAW_REPO",
             "AMING_CLAW_SOURCE",
+            "CONTENT_CONTEXT_AMING_CLAW_ROOT",
             "CONTENT_CONTEXT_FIXTURE_INSIDE",
             "CONTENT_CONTEXT_GOVERNANCE_MODE",
+            "CONTENT_CONTEXT_GOVERNANCE_RUNTIME",
             "CONTENT_CONTEXT_DOCKER_FLAG_PRESENT",
             "CONTENT_CONTEXT_LIVE_AI",
             "CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT",
@@ -381,13 +406,16 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
             "CONTENT_CONTEXT_MODEL",
             "CONTENT_CONTEXT_PROMPT_CONTRACT_ID",
             "CONTENT_CONTEXT_PROVIDER",
+            "CONTENT_CONTEXT_PROVIDER_AUTH_REUSE_MODE",
             "CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT",
             "CONTENT_CONTEXT_PROVIDER_MODE",
+            "CONTENT_CONTEXT_ROUTE_PLAN_SCENARIO",
             "CONTENT_CONTEXT_ROUTE_MODE",
             "CONTENT_CONTEXT_ROUTE_CONTEXT_HASH",
             "CONTENT_CONTEXT_ROUTE_ID",
             "CONTENT_CONTEXT_SOURCE_MODE",
             "CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH",
+            "CONTENT_CONTEXT_WORKSPACE_ROOT",
             "CONTENT_SYS_REF",
             "CONTENT_SYS_REPO",
             "CONTENT_SYS_SOURCE",
@@ -426,6 +454,8 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
         self.assertIn("byte counts", text)
         self.assertIn("auth-bearing values and provider command values are never written", text.lower())
         self.assertIn("provider command values are never written", text.lower())
+        self.assertIn("CONTENT_CONTEXT_PROVIDER_AUTH_REUSE_MODE=AUTH_REUSED_FROM_HOST", text)
+        self.assertIn("auth-reuse mode", text)
         self.assertIn("no raw prompt text", text.lower())
         self.assertIn("no raw model output text", text.lower())
         self.assertIn(LIVE_PROVIDER_RECEIPT_PATH, text)

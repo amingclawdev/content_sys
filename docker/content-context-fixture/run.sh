@@ -6,11 +6,15 @@ IMAGE_NAME="${CONTENT_CONTEXT_IMAGE:-content-sys-context-fixture:local}"
 SOURCE_MODE="${CONTENT_CONTEXT_SOURCE_MODE:-mounted}"
 CONTENT_SYS_REPO="${CONTENT_SYS_REPO:-https://github.com/amingclawdev/content_sys.git}"
 AMING_CLAW_REPO="${AMING_CLAW_REPO:-https://github.com/amingclawdev/aming-claw.git}"
+AMING_CLAW_SOURCE="${AMING_CLAW_SOURCE:-}"
 CONTENT_SYS_REF="${CONTENT_SYS_REF:-worktree}"
 AMING_CLAW_REF="${AMING_CLAW_REF:-main}"
 CONTENT_CONTEXT_GOVERNANCE_MODE="${CONTENT_CONTEXT_GOVERNANCE_MODE:-in_container_fresh_service}"
 GOVERNANCE_URL="${GOVERNANCE_URL:-http://127.0.0.1:40000}"
 GOVERNANCE_PORT="${GOVERNANCE_PORT:-40000}"
+CONTENT_CONTEXT_WORKSPACE_ROOT="${CONTENT_CONTEXT_WORKSPACE_ROOT:-/workspace}"
+CONTENT_CONTEXT_AMING_CLAW_ROOT="${CONTENT_CONTEXT_AMING_CLAW_ROOT:-/opt/aming-claw}"
+CONTENT_CONTEXT_GOVERNANCE_RUNTIME="${CONTENT_CONTEXT_GOVERNANCE_RUNTIME:-/tmp/content-context-governance}"
 DETERMINISTIC_ROUTE_ID="content_sys_docker_context_fixture"
 DETERMINISTIC_ROUTE_CONTEXT_HASH="sha256:1e768f87eca75260e4b8516550bd66e23b541cfe138d5a28b692d83aa91fd8f3"
 DETERMINISTIC_PROMPT_CONTRACT_ID="content_sys.docker_context_fixture.v1"
@@ -30,12 +34,17 @@ CONTENT_CONTEXT_PROVIDER_MODE="${CONTENT_CONTEXT_PROVIDER_MODE:-dry_run}"
 CONTENT_CONTEXT_MODEL="${CONTENT_CONTEXT_MODEL:-public-demo-model}"
 CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND="${CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND:-}"
 CONTENT_CONTEXT_LIVE_PROVIDER_TIMEOUT_SECONDS="${CONTENT_CONTEXT_LIVE_PROVIDER_TIMEOUT_SECONDS:-30}"
+CONTENT_CONTEXT_PROVIDER_AUTH_REUSE_MODE="${CONTENT_CONTEXT_PROVIDER_AUTH_REUSE_MODE:-none}"
+CONTENT_CONTEXT_ROUTE_PLAN_SCENARIO="${CONTENT_CONTEXT_ROUTE_PLAN_SCENARIO:-}"
 CONTENT_CONTEXT_DOCKER_FLAG_PRESENT="${CONTENT_CONTEXT_DOCKER_FLAG_PRESENT:-0}"
 CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT="${CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT:-0}"
 CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT="${CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT:-0}"
 export CONTENT_CONTEXT_GOVERNANCE_MODE
 export GOVERNANCE_URL
 export GOVERNANCE_PORT
+export CONTENT_CONTEXT_WORKSPACE_ROOT
+export CONTENT_CONTEXT_AMING_CLAW_ROOT
+export CONTENT_CONTEXT_GOVERNANCE_RUNTIME
 export CONTENT_CONTEXT_ROUTE_ID
 export CONTENT_CONTEXT_ROUTE_CONTEXT_HASH
 export CONTENT_CONTEXT_PROMPT_CONTRACT_ID
@@ -47,6 +56,8 @@ export CONTENT_CONTEXT_PROVIDER_MODE
 export CONTENT_CONTEXT_MODEL
 export CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND
 export CONTENT_CONTEXT_LIVE_PROVIDER_TIMEOUT_SECONDS
+export CONTENT_CONTEXT_PROVIDER_AUTH_REUSE_MODE
+export CONTENT_CONTEXT_ROUTE_PLAN_SCENARIO
 export CONTENT_CONTEXT_DOCKER_FLAG_PRESENT
 export CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT
 export CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT
@@ -226,9 +237,13 @@ host_run() {
     -e "CONTENT_CONTEXT_SOURCE_MODE=$SOURCE_MODE"
     -e "CONTENT_SYS_REPO=$CONTENT_SYS_REPO"
     -e "AMING_CLAW_REPO=$AMING_CLAW_REPO"
+    -e "AMING_CLAW_SOURCE=$AMING_CLAW_SOURCE"
     -e "CONTENT_SYS_REF=$CONTENT_SYS_REF"
     -e "AMING_CLAW_REF=$AMING_CLAW_REF"
     -e "CONTENT_CONTEXT_GOVERNANCE_MODE=$CONTENT_CONTEXT_GOVERNANCE_MODE"
+    -e "CONTENT_CONTEXT_WORKSPACE_ROOT=$CONTENT_CONTEXT_WORKSPACE_ROOT"
+    -e "CONTENT_CONTEXT_AMING_CLAW_ROOT=$CONTENT_CONTEXT_AMING_CLAW_ROOT"
+    -e "CONTENT_CONTEXT_GOVERNANCE_RUNTIME=$CONTENT_CONTEXT_GOVERNANCE_RUNTIME"
     -e "CONTENT_CONTEXT_ROUTE_CONTEXT_HASH=$CONTENT_CONTEXT_ROUTE_CONTEXT_HASH"
     -e "CONTENT_CONTEXT_PROMPT_CONTRACT_ID=$CONTENT_CONTEXT_PROMPT_CONTRACT_ID"
     -e "CONTENT_CONTEXT_ROUTE_ID=$CONTENT_CONTEXT_ROUTE_ID"
@@ -238,6 +253,8 @@ host_run() {
     -e "CONTENT_CONTEXT_PROVIDER=$CONTENT_CONTEXT_PROVIDER"
     -e "CONTENT_CONTEXT_PROVIDER_MODE=$CONTENT_CONTEXT_PROVIDER_MODE"
     -e "CONTENT_CONTEXT_MODEL=$CONTENT_CONTEXT_MODEL"
+    -e "CONTENT_CONTEXT_PROVIDER_AUTH_REUSE_MODE=$CONTENT_CONTEXT_PROVIDER_AUTH_REUSE_MODE"
+    -e "CONTENT_CONTEXT_ROUTE_PLAN_SCENARIO=$CONTENT_CONTEXT_ROUTE_PLAN_SCENARIO"
     -e "CONTENT_CONTEXT_DOCKER_FLAG_PRESENT=$CONTENT_CONTEXT_DOCKER_FLAG_PRESENT"
     -e "CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT=$CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT"
     -e "CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT=$CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT"
@@ -380,7 +397,8 @@ install_aming_claw() {
 
   if (
     cd "$aming_root"
-    python3 -m pip install --disable-pip-version-check -e . >/artifacts/aming-claw-install.log 2>&1
+    python3 -m pip install --disable-pip-version-check -e . >/artifacts/aming-claw-install.log 2>&1 \
+      || python3 -m pip install --disable-pip-version-check --break-system-packages -e . >>/artifacts/aming-claw-install.log 2>&1
   ); then
     record_status "$status_path" "passed" "installed from in-container checkout"
   else
@@ -775,8 +793,13 @@ def redactable_auth_env_values():
         r"(api[_-]?key|auth|bearer|credential|password|private[_-]?key|secret|token)",
         re.IGNORECASE,
     )
+    public_auth_metadata_names = {
+        "CONTENT_CONTEXT_PROVIDER_AUTH_REUSE_MODE",
+    }
     values = []
     for name, value in os.environ.items():
+        if name in public_auth_metadata_names:
+            continue
         if not value or len(value) < 8:
             continue
         if sensitive_name.search(name):
@@ -919,6 +942,8 @@ route_refs = {
 }
 provider_name = os.environ.get("CONTENT_CONTEXT_PROVIDER", "")
 provider_mode = os.environ.get("CONTENT_CONTEXT_PROVIDER_MODE", "dry_run")
+auth_reuse_mode = os.environ.get("CONTENT_CONTEXT_PROVIDER_AUTH_REUSE_MODE", "none")
+auth_reused_from_host = auth_reuse_mode == "AUTH_REUSED_FROM_HOST"
 model_name = os.environ.get("CONTENT_CONTEXT_MODEL", "")
 now = int(time.time())
 live_provider = provider_mode == "live_provider"
@@ -1051,6 +1076,8 @@ receipt_core = {
         "timed_out": provider_timed_out,
     },
     "provider": {
+        "auth_reuse_mode": auth_reuse_mode,
+        "auth_reused_from_host": auth_reused_from_host,
         "command_hash": command_hash,
         "command_value_stored": False,
         "credential_values_stored": False,
@@ -1414,12 +1441,16 @@ live_ai_enabled = (
 )
 provider_mode = os.environ.get("CONTENT_CONTEXT_PROVIDER_MODE", "dry_run")
 live_provider_mode = provider_mode == "live_provider"
+auth_reuse_mode = os.environ.get("CONTENT_CONTEXT_PROVIDER_AUTH_REUSE_MODE", "none")
+auth_reused_from_host = auth_reuse_mode == "AUTH_REUSED_FROM_HOST"
 privacy_boundary = {
     "local_memory_dependency": False,
     "model_calls": "forbidden",
     "provider_runtime": "disabled",
     "host_home_mounted": False,
     "host_provider_env": False,
+    "provider_auth_reuse_mode": auth_reuse_mode,
+    "provider_auth_reused_from_host": auth_reused_from_host,
     "private_paths_emitted": False,
     "credential_values_stored": False,
     "raw_model_output_stored": False,
@@ -1436,6 +1467,8 @@ live_ai_report = {
     "enabled": live_ai_enabled,
     "evidence_mode": "actual_provider_command_execution" if live_provider_mode else "schema_proof",
     "provider_backed": live_provider_mode,
+    "provider_auth_reuse_mode": auth_reuse_mode,
+    "provider_auth_reused_from_host": auth_reused_from_host,
     "provider_mode": provider_mode,
     "provider_name": os.environ.get("CONTENT_CONTEXT_PROVIDER", ""),
     "raw_model_output_stored": False,
@@ -1493,9 +1526,12 @@ summary = {
         "unit_test_discover": check_status(unit_status),
     },
     "route_plan": {
-        "scenario": os.environ.get("CONTENT_CONTEXT_ROUTE_ID", "content_sys_public_fixture_tests")
-        if live_ai_enabled
-        else "content_sys_public_fixture_tests",
+        "scenario": os.environ.get("CONTENT_CONTEXT_ROUTE_PLAN_SCENARIO")
+        or (
+            "content_sys_docker_live_ai_fixture"
+            if live_ai_enabled
+            else "content_sys_public_fixture_tests"
+        ),
         "status": check_status(route_plan_status),
         "artifact": "/artifacts/content-sys-route-plan.json",
     },
@@ -1549,11 +1585,19 @@ container_run() {
   export XDG_CACHE_HOME="$HOME/.cache"
   export XDG_CONFIG_HOME="$HOME/.config"
   export XDG_DATA_HOME="$HOME/.local/share"
-  mkdir -p "$HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" /workspace /opt /artifacts
+  mkdir -p \
+    "$HOME" \
+    "$XDG_CACHE_HOME" \
+    "$XDG_CONFIG_HOME" \
+    "$XDG_DATA_HOME" \
+    "$CONTENT_CONTEXT_WORKSPACE_ROOT" \
+    "$(dirname "$CONTENT_CONTEXT_AMING_CLAW_ROOT")" \
+    "$(dirname "$CONTENT_CONTEXT_GOVERNANCE_RUNTIME")" \
+    /artifacts
 
-  local content_root="/workspace/content-sys"
-  local aming_root="/opt/aming-claw"
-  local governance_runtime="/tmp/content-context-governance"
+  local content_root="$CONTENT_CONTEXT_WORKSPACE_ROOT/content-sys"
+  local aming_root="$CONTENT_CONTEXT_AMING_CLAW_ROOT"
+  local governance_runtime="$CONTENT_CONTEXT_GOVERNANCE_RUNTIME"
   local install_status_path="/artifacts/aming-claw-install-status.json"
   local governance_status_path="/artifacts/aming-claw-governance-status.json"
   local health_path="/artifacts/aming-claw-health.json"
@@ -1573,7 +1617,7 @@ container_run() {
   local preflight_status=0
 
   if live_route_requested; then
-    route_plan_scenario="$CONTENT_CONTEXT_ROUTE_ID"
+    route_plan_scenario="${CONTENT_CONTEXT_ROUTE_PLAN_SCENARIO:-$LIVE_ROUTE_ID}"
   fi
 
   copy_or_clone_repo \
@@ -1585,7 +1629,7 @@ container_run() {
 
   copy_or_clone_repo \
     "aming-claw" \
-    "" \
+    "${AMING_CLAW_SOURCE:-}" \
     "$AMING_CLAW_REPO" \
     "$AMING_CLAW_REF" \
     "$aming_root"
@@ -1618,7 +1662,28 @@ container_run() {
 
   (
     cd "$content_root"
-    PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests
+    env \
+      PYTHONDONTWRITEBYTECODE=1 \
+      CONTENT_CONTEXT_ROUTE_ID="$DETERMINISTIC_ROUTE_ID" \
+      CONTENT_CONTEXT_ROUTE_CONTEXT_HASH="$DETERMINISTIC_ROUTE_CONTEXT_HASH" \
+      CONTENT_CONTEXT_PROMPT_CONTRACT_ID="$DETERMINISTIC_PROMPT_CONTRACT_ID" \
+      CONTENT_CONTEXT_VISIBLE_INJECTION_MANIFEST_HASH="$DETERMINISTIC_VISIBLE_INJECTION_MANIFEST_HASH" \
+      CONTENT_CONTEXT_ROUTE_MODE=deterministic \
+      CONTENT_CONTEXT_LIVE_AI=0 \
+      CONTENT_CONTEXT_PROVIDER= \
+      CONTENT_CONTEXT_PROVIDER_MODE=dry_run \
+      CONTENT_CONTEXT_MODEL=public-demo-model \
+      CONTENT_CONTEXT_LIVE_PROVIDER_COMMAND= \
+      CONTENT_CONTEXT_LIVE_PROVIDER_TIMEOUT_SECONDS=30 \
+      CONTENT_CONTEXT_PROVIDER_AUTH_REUSE_MODE=none \
+      CONTENT_CONTEXT_ROUTE_PLAN_SCENARIO= \
+      CONTENT_CONTEXT_DOCKER_FLAG_PRESENT=0 \
+      CONTENT_CONTEXT_LIVE_AI_FLAG_PRESENT=0 \
+      CONTENT_CONTEXT_PROVIDER_FLAG_PRESENT=0 \
+      CONTENT_CONTEXT_WORKSPACE_ROOT=/tmp/content-context-unit-workspace \
+      CONTENT_CONTEXT_AMING_CLAW_ROOT=/tmp/content-context-unit-aming-claw \
+      CONTENT_CONTEXT_GOVERNANCE_RUNTIME=/tmp/content-context-unit-governance \
+      python3 -m unittest discover -s tests
   ) || unit_status=$?
 
   node "$aming_root/scripts/test-scenario-manager.mjs" \
