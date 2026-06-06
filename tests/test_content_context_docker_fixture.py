@@ -235,6 +235,24 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
         self.assertIn("json_live_ai_evidence", text)
         self.assertIn("attach_live_ai_refs", text)
 
+    def test_live_provider_prompt_is_public_codex_session_replay(self):
+        text = RUN_SH.read_text(encoding="utf-8")
+
+        for expected in [
+            "Public content-sys Docker replay prompt for a local Codex session.",
+            "Use this same prompt inside Docker or directly in your own local Codex session.",
+            "The Docker CLI/provider command is only a verification harness that forwards this prompt on stdin; it is not the primary user experience.",
+            "Return a short public-safe replay acknowledgement and summary; no private context is needed.",
+            "Do not use image generation.",
+            "Do not include credentials, private host paths, raw route memory, real media URLs, or raw provider output persistence.",
+            "Route id:",
+            "Provider label:",
+            "Provider mode:",
+            "Model label:",
+        ]:
+            with self.subTest(expected=expected):
+                self.assertIn(expected, text)
+
     def test_live_ai_redaction_report_scans_public_artifact_contents(self):
         text = RUN_SH.read_text(encoding="utf-8")
 
@@ -335,7 +353,8 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
         self.assertEqual(redaction["scan"]["violation_count"], 0)
         self.assertNotIn(command, emitted_text)
         self.assertNotIn(raw_output, emitted_text)
-        self.assertNotIn("Public content-sys Docker live provider demo.", emitted_text)
+        self.assertNotIn("Public content-sys Docker replay prompt for a local Codex session.", emitted_text)
+        self.assertNotIn("Do not use image generation.", emitted_text)
 
     def test_run_script_emits_normalized_demo_visualization_evidence_artifact(self):
         text = RUN_SH.read_text(encoding="utf-8")
@@ -456,6 +475,15 @@ class ContentContextDockerFixtureTests(unittest.TestCase):
         self.assertIn("provider command values are never written", text.lower())
         self.assertIn("CONTENT_CONTEXT_PROVIDER_AUTH_REUSE_MODE=AUTH_REUSED_FROM_HOST", text)
         self.assertIn("auth-reuse mode", text)
+        self.assertIn("public Docker replay prompt for a local Codex session", text)
+        self.assertIn("their own local Codex session", text)
+        self.assertIn("verification harness for the same prompt, not the primary UX", text)
+        self.assertIn("public-safe replay acknowledgement and summary", text)
+        self.assertIn("forbids image generation", text)
+        self.assertIn("private host paths", text)
+        self.assertIn("raw route memory", text)
+        self.assertIn("real media URLs", text)
+        self.assertIn("raw provider output persistence", text)
         self.assertIn("no raw prompt text", text.lower())
         self.assertIn("no raw model output text", text.lower())
         self.assertIn(LIVE_PROVIDER_RECEIPT_PATH, text)

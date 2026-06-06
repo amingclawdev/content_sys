@@ -55,11 +55,13 @@ bash docker/content-context-fixture/run.sh \
   --provider-timeout-seconds 30
 ```
 
-The command is passed only for explicit `live_provider` runs. Inside the container, the fixture generates a public demo prompt, sends it to the operator command on stdin, hashes the prompt, stdout, stderr, command string, and call proof, then deletes the temporary prompt/output files. A nonzero exit or timeout fails closed. `fake-provider` is rejected with `live_provider`; use it only with `dry_run` or other schema-proof modes.
+The command is passed only for explicit `live_provider` runs. Inside the container, the fixture generates a public Docker replay prompt for a local Codex session, sends that same prompt to the operator command on stdin, hashes the prompt, stdout, stderr, command string, and call proof, then deletes the temporary prompt/output files. A user can also paste the prompt directly into their own local Codex session; the Docker CLI/provider command is only a verification harness for the same prompt, not the primary UX. A nonzero exit or timeout fails closed. `fake-provider` is rejected with `live_provider`; use it only with `dry_run` or other schema-proof modes.
 
 Pre-supplied prompt/output/receipt/call-proof hashes are not accepted as live-provider proof. With `live_provider`, the receipt reports `provider_backed=true`, `calls_models=true`, and `evidence_mode=actual_provider_command_execution` only after the in-container command exits successfully. The artifact policy remains unchanged: only hashes, route refs, provider/model labels, exit status, booleans, timestamps, and byte counts may be stored.
 
 The live route may receive public configuration names such as `CONTENT_CONTEXT_PROVIDER`, `CONTENT_CONTEXT_PROVIDER_MODE`, and `CONTENT_CONTEXT_MODEL`. Auth-bearing values and provider command values are never written to summaries, receipts, logs, or route plans. Provider labels and model names are treated as public metadata; model identity is recorded as a hash in the receipt.
+
+The Codex-session replay prompt asks only for a public-safe replay acknowledgement and summary. It explicitly forbids image generation, private context, credentials, private host paths, raw route memory, real media URLs, and raw provider output persistence while still including the public route id, provider label, provider mode, and model label.
 
 When an outer audited harness reuses provider authentication, pass only the public label `CONTENT_CONTEXT_PROVIDER_AUTH_REUSE_MODE=AUTH_REUSED_FROM_HOST`. The fixture may record that auth-reuse mode as metadata, but credential files and values must stay outside artifacts and must never be baked into images.
 

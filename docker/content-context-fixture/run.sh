@@ -856,8 +856,12 @@ def scan_public_artifacts(paths, forbidden_values):
 
 def execute_live_provider_command(command, timeout_seconds, route_refs, provider_name, provider_mode, model_name):
     public_prompt_lines = [
-        "Public content-sys Docker live provider demo.",
-        "Return a short public-safe acknowledgement that no private context is needed.",
+        "Public content-sys Docker replay prompt for a local Codex session.",
+        "Use this same prompt inside Docker or directly in your own local Codex session.",
+        "The Docker CLI/provider command is only a verification harness that forwards this prompt on stdin; it is not the primary user experience.",
+        "Return a short public-safe replay acknowledgement and summary; no private context is needed.",
+        "Do not use image generation.",
+        "Do not include credentials, private host paths, raw route memory, real media URLs, or raw provider output persistence.",
         f"Route id: {route_refs['route_id']}",
         f"Provider label: {provider_name}",
         f"Provider mode: {provider_mode}",
